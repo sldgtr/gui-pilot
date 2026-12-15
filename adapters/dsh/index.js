@@ -5,7 +5,7 @@ import { tools } from './lib/tools.mjs';
 
 export const name = 'dsh-gui-pilot';
 export const inject = ['tools'];
-const help = 'Install GuiPilot.Host.exe from https://github.com/213846132-byte/gui-pilot/releases ' +
+const help = 'Install GuiPilot.Host.exe from https://github.com/sldgtr/gui-pilot/releases ' +
   'and start it in your Windows desktop session, then retry gui_status.';
 
 export function apply(ctx, config = {}) {

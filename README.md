@@ -19,18 +19,18 @@ Only connect trusted clients. Tools can read visible data, launch programs and s
 
 ### Downloads · 按需下载
 
-Get the host once from [Releases](https://github.com/213846132-byte/gui-pilot/releases/latest), then pick one adapter per client. Adapter archives omit the executable. Extract each into a permanent directory. Run the indicated command from that directory. Preview without --apply first.
+Get the host once from [Releases](https://github.com/sldgtr/gui-pilot/releases/latest), then pick one adapter per client. Adapter archives omit the executable. Extract each into a permanent directory. Run the indicated command from that directory. Preview without --apply first.
 
 从发布页下载一次宿主，再按客户端选适配包。各包不含宿主，请解压到固定目录，在解压目录运行对应命令。首次可去掉 --apply 预览。
 
 | Client 客户端 | Download 下载 | Setup 接入 |
 |---|---|---|
-| Windows x64 | [GuiPilot.Host.exe](https://github.com/213846132-byte/gui-pilot/releases/latest/download/GuiPilot.Host.exe) | Save and run in 保存并启动于 `%LOCALAPPDATA%\GuiPilot\app\host` |
-| Codex | [gui-pilot-codex.zip](https://github.com/213846132-byte/gui-pilot/releases/latest/download/gui-pilot-codex.zip) | `node scripts/setup-harness.mjs --harness codex --skill --apply` |
-| Claude Code | [gui-pilot-claude-code.zip](https://github.com/213846132-byte/gui-pilot/releases/latest/download/gui-pilot-claude-code.zip) | `node scripts/setup-harness.mjs --harness claude --skill --apply` |
-| OpenCode | [gui-pilot-opencode.zip](https://github.com/213846132-byte/gui-pilot/releases/latest/download/gui-pilot-opencode.zip) | `node scripts/setup-harness.mjs --harness opencode --skill --apply` |
-| Cursor | [gui-pilot-cursor.zip](https://github.com/213846132-byte/gui-pilot/releases/latest/download/gui-pilot-cursor.zip) | `node scripts/setup-harness.mjs --harness cursor --apply` |
-| DSH | [dsh-gui-pilot.zip](https://github.com/213846132-byte/gui-pilot/releases/latest/download/dsh-gui-pilot.zip) | `dsh plugin --profile default add "C:\Tools\dsh-gui-pilot"` |
+| Windows x64 | [GuiPilot.Host.exe](https://github.com/sldgtr/gui-pilot/releases/latest/download/GuiPilot.Host.exe) | Save and run in 保存并启动于 `%LOCALAPPDATA%\GuiPilot\app\host` |
+| Codex | [gui-pilot-codex.zip](https://github.com/sldgtr/gui-pilot/releases/latest/download/gui-pilot-codex.zip) | `node scripts/setup-harness.mjs --harness codex --skill --apply` |
+| Claude Code | [gui-pilot-claude-code.zip](https://github.com/sldgtr/gui-pilot/releases/latest/download/gui-pilot-claude-code.zip) | `node scripts/setup-harness.mjs --harness claude --skill --apply` |
+| OpenCode | [gui-pilot-opencode.zip](https://github.com/sldgtr/gui-pilot/releases/latest/download/gui-pilot-opencode.zip) | `node scripts/setup-harness.mjs --harness opencode --skill --apply` |
+| Cursor | [gui-pilot-cursor.zip](https://github.com/sldgtr/gui-pilot/releases/latest/download/gui-pilot-cursor.zip) | `node scripts/setup-harness.mjs --harness cursor --apply` |
+| DSH | [dsh-gui-pilot.zip](https://github.com/sldgtr/gui-pilot/releases/latest/download/dsh-gui-pilot.zip) | `dsh plugin --profile default add "C:\Tools\dsh-gui-pilot"` |
 
 For ZIP installs use the extracted MCP server. For DSH replace the profile and folder, then enable the native bundle. Alternatively use `@deepseek-ai/dsh-mcp-client` with a stdio adapter. Enable only one route. Restart the MCP client and try `gui_status` followed by `gui_windows`.
 

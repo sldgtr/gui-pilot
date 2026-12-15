@@ -1,0 +1,11 @@
+**/bin/
+**/obj/
+.artifacts/
+TestResults/
+*.user
+node_modules/
+publish/
+*.log
+*.tmp
+.env
+.env.*

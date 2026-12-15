@@ -55,7 +55,7 @@ export function buildWsb({ installRoot = root, sharePath = share, appsPath, mapp
 
 export const guestBootstrap = [
   '@echo off',
-  'netsh advfirewall firewall add rule name="T3 GUI Pilot Guest" dir=in action=allow protocol=TCP localport=38420 >nul',
+  'netsh advfirewall firewall add rule name="GUI Pilot Guest" dir=in action=allow protocol=TCP localport=38420 >nul',
   'start "" "C:\\GuiPilot\\host\\GuiPilot.Host.exe" --mode sandbox --bind 0.0.0.0 --port 38420 --token-file "C:\\Share\\token" --announce "C:\\Share\\endpoint.json"',
   ''
 ].join('\r\n');

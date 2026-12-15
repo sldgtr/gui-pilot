@@ -1,0 +1,3 @@
+[mcp_servers.gui-pilot]
+command = "node"
+args = ["C:/Tools/GuiPilot/mcp/server.mjs"]

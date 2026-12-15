@@ -3,7 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { audit, hostRequest, PilotError, shotsFolder } from './host.mjs';
 
-const refs = new Map();
+const defaultRefs = new Map();
 
 function debugOrigin(args) {
   const port = args.port ?? 9222;
@@ -142,9 +142,9 @@ async function evaluate(socket, expression) {
   return result.result?.value;
 }
 
-const registry = '__t3GuiPilot_' + randomUUID().replaceAll('-', '');
+const registry = '__guiPilot_' + randomUUID().replaceAll('-', '');
 
-export async function cdp(name, args, endpoint, settings) {
+export async function cdp(name, args, endpoint, settings, refs = defaultRefs) {
   const origin = debugOrigin(args);
   const start = Date.now();
   const action = args.action;

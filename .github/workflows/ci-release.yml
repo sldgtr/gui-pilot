@@ -1,0 +1,47 @@
+name: Windows CI and release
+on:
+  pull_request:
+  push:
+    branches: ['**']
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 6.0.x
+      - run: dotnet test host/GuiPilot.Tests/GuiPilot.Tests.csproj
+      - run: node --test scripts/*.test.mjs adapters/dsh/tests/*.test.mjs
+      - run: node scripts/package-adapters.mjs
+      - if: startsWith(github.ref, 'refs/tags/v')
+        run: dotnet publish host/GuiPilot.Host/GuiPilot.Host.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o build/publish
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: |
+            build/publish/GuiPilot.Host.exe
+            dist-adapters/*.zip
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: verify
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+      - shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $assets = (Get-ChildItem dist-adapters/*.zip).FullName
+          gh release create "$env:GITHUB_REF_NAME" build/publish/GuiPilot.Host.exe @assets --repo "$env:GITHUB_REPOSITORY" --verify-tag --generate-notes

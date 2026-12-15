@@ -1,0 +1,6 @@
+- insert:
+    - id: gui-pilot
+      name: 'dsh-gui-pilot'
+      config:
+        hostUrl: 'http://127.0.0.1:38420'
+        taskName: 'GUI Pilot Host'

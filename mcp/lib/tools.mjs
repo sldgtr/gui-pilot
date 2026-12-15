@@ -3,10 +3,10 @@ const integer = { type: 'integer' };
 const boolean = { type: 'boolean' };
 const number = { type: 'number' };
 const choice = (...values) => ({ type: 'string', enum: values });
-const object = properties => ({ type: 'object', properties });
+const object = properties => ({ type: 'object', properties, additionalProperties: true });
 const array = items => ({ type: 'array', items });
 const selection = { name: string, nameRegex: string, automationId: string, controlType: string };
-const address = { hwnd: { anyOf: [integer, string] }, windowRef: string, processName: string, titleContains: string };
+const address = { hwnd: { oneOf: [integer, string] }, windowRef: string, processName: string, titleContains: string };
 const where = { x: integer, y: integer, space: choice('window', 'screen') };
 const locators = { ref: string, selector: object(selection), ...where };
 const shared = { target: object({ ...address, workstation: choice('local', 'sandbox') }),
@@ -37,7 +37,7 @@ export const aliases = {
 
 const oldProperties = { ...address, ...selection, ...where, ...scan, ...mouse, path: string, value: string,
   keys: string, query: string, includeImage: boolean, allowForeground: boolean, doubleClick: boolean,
-  coordinateSpace: string, hwnd: { anyOf: [integer, string] } };
+  coordinateSpace: string, hwnd: { oneOf: [integer, string] } };
 export const tools = [
   define('gui_status', '检查宿主、暂停状态、屏幕 DPI、OCR 语言和 L4 工位。', shared),
   define('gui_windows', '列窗口与引用，可按窗口或文本过滤。', { ...shared, query: string }),

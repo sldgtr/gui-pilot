@@ -3,7 +3,7 @@ name: gui-pilot
 description: 控制 Windows 桌面应用与 L4 独立工位。适用于后台读取窗口、截屏、查找控件、点击和输入，以及通过 CDP 操作本机 Chromium 页面。
 ---
 
-先调用 `gui_status`，MCP 会自动拉起宿主。用 `gui_windows` 定位，尽量通过 `target.hwnd` 或 `target.windowRef` 锁定一个窗口。用 `gui_snapshot` 获取控件编号，按 `ref` 发出动作，再用新快照或 `gui_read` 核实结果。新快照后使用新编号。坐标默认是窗口内物理像素，屏幕坐标明确写 `space: "screen"`。
+先调用 `gui_status`，确认宿主在线。若自动启动失败，检查当前用户的 GUI Pilot Host 登录任务或手动启动 GuiPilot.Host.exe。用 `gui_windows` 定位，尽量通过 `target.hwnd` 或 `target.windowRef` 锁定一个窗口。用 `gui_snapshot` 获取控件编号，按 `ref` 发出动作，再用新快照或 `gui_read` 核实结果。新快照后使用新编号。坐标默认是窗口内物理像素，屏幕坐标明确写 `space: "screen"`。
 
 日常用 `mode: "auto"`。网页或 Electron 已开放本地调试端口时，优先使用 `cdp_targets`、`cdp_snapshot`、`cdp_act`。自绘界面尝试 OCR、按目标文本定位或指定窗口坐标。后台组合键依赖目标程序对窗口消息的支持，要读取结果确认生效。
 

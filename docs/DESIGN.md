@@ -2,9 +2,9 @@
 
 ## Desktop session
 
-Each MCP client launches `mcp/server.mjs` over stdio. The bridge resolves the executable relative to itself and checks the authenticated loopback health endpoint. If needed, it starts the logon task, attempts registration if the task cannot run, and falls back to Explorer. Both registration paths use the current interactive user at `Limited` level. Elevated applications may deny access.
+Each MCP client launches `mcp/server.mjs` over stdio. The bridge resolves the executable from a configured install root, the adjacent host folder or the default user installation and checks the authenticated loopback health endpoint. If needed, it starts the logon task, attempts registration if the task cannot run, and falls back to Explorer. Both registration paths use the current interactive user at `Limited` level. Elevated applications may deny access.
 
-The desktop host accepts only `127.0.0.1:38420`. The program directory defaults to `%LOCALAPPDATA%\GuiPilot\app`. The token, configuration, logs, shots and migration backups live separately under `%LOCALAPPDATA%\GuiPilot`, including when the program directory is overridden.
+The desktop host accepts only `127.0.0.1:38420`. The program directory defaults to `%LOCALAPPDATA%\GuiPilot\app`. The token, configuration, logs, shots and configuration backups live separately under `%LOCALAPPDATA%\GuiPilot`, including when the program directory is overridden.
 
 ## Actions
 

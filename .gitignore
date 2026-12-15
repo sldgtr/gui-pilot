@@ -9,3 +9,4 @@ publish/
 *.tmp
 .env
 .env.*
+dist-adapters/

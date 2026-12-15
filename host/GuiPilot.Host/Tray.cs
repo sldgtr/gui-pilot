@@ -31,7 +31,7 @@ internal sealed class Tray : ApplicationContext
             new ToolStripMenuItem("打开截图目录", null, (_, _) => Open(settings.Shots)),
             status, new ToolStripSeparator(), new ToolStripMenuItem("退出", null, (_, _) => ExitThread())
         });
-        notify = new NotifyIcon { Icon = inactive, Text = "T3 GUI Pilot · 空闲", Visible = true, ContextMenuStrip = menu };
+        notify = new NotifyIcon { Icon = inactive, Text = "GUI Pilot · 空闲", Visible = true, ContextMenuStrip = menu };
         if (settings.Policy.Overlay) overlay = new Overlay();
         pilot.StateChanged += Refresh;
         pilot.ActionStarted += ShowOverlay;
@@ -56,7 +56,7 @@ internal sealed class Tray : ApplicationContext
     private void Refresh() => receiver.Post(() =>
     {
         notify.Icon = pilot.Paused ? paused : pilot.Busy ? active : inactive;
-        notify.Text = "T3 GUI Pilot · " + (pilot.Paused ? "已暂停" : pilot.Busy ? "执行中" : "空闲");
+        notify.Text = "GUI Pilot · " + (pilot.Paused ? "已暂停" : pilot.Busy ? "执行中" : "空闲");
         pause.Text = pilot.Paused ? "恢复" : "暂停";
         if (pilot.Paused) overlay?.Hide();
     });
@@ -67,7 +67,7 @@ internal sealed class Tray : ApplicationContext
     {
         var label = File.Exists(Path.Combine(Environment.SystemDirectory, "WindowsSandbox.exe"))
             ? "Windows Sandbox 可用" : "Windows Sandbox 未安装";
-        notify.ShowBalloonTip(2500, "T3 GUI Pilot", settings.Sandbox ? "当前宿主运行在工位模式" : label, ToolTipIcon.Info);
+        notify.ShowBalloonTip(2500, "GUI Pilot", settings.Sandbox ? "当前宿主运行在工位模式" : label, ToolTipIcon.Info);
     }
 
     protected override void Dispose(bool disposing)

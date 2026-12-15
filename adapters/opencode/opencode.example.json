@@ -1,0 +1,1 @@
+{"mcp":{"gui-pilot":{"type":"local","command":["node","C:/Tools/GuiPilot/mcp/server.mjs"],"enabled":true}}}

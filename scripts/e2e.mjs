@@ -223,7 +223,7 @@ try {
       snapshot.elements.find(item => item.controlType === 'Edit');
     assert.ok(edit, 'Notepad edit provider absent');
     const target = at(note);
-    const wanted = 'T3 GUI Pilot 中文 Mixed English 123 🧪';
+    const wanted = 'GUI Pilot 中文 Mixed English 123 🧪';
     const sent = await client.call('gui_type', { target, ref: edit.ref, text: wanted });
     const afterType = await native('state');
     const value = await poll(async () => {

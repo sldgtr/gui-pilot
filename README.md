@@ -1,4 +1,4 @@
-# T3 GUI Pilot
+# GUI Pilot
 
 Windows desktop automation for MCP clients. Inspect a window, take an annotated screenshot, then act on a control by reference. The default path uses UI Automation or window messages. Chromium debugging and a separate Windows Sandbox desktop are optional.
 
@@ -17,52 +17,54 @@ Only connect trusted clients. Tools can read visible data, launch programs and s
 - The host bundles .NET 6, a legacy runtime outside support. Review this dependency before deployment.  
   宿主自带已结束支持的 .NET 6 运行时，部署前请评估风险。
 
-Run from the source root in PowerShell as the intended desktop user. The installer publishes a single executable, registers or replaces the **T3 GUI Pilot Host** logon task (`Interactive`, `Limited`), starts it and checks its health. The second command prints configuration only.
+### Downloads · 按需下载
 
-在源码根目录用目标桌面用户的 PowerShell 执行。第一条命令发布单文件宿主，注册或更新当前用户的普通权限登录任务，启动后检查健康状态。第二条只打印配置。
+Get the host once from [Releases](https://github.com/213846132-byte/gui-pilot/releases/latest), then pick one adapter per client. Adapter archives omit the executable. Extract each into a permanent directory. Run the indicated command from that directory. Preview without --apply first.
+
+从发布页下载一次宿主，再按客户端选适配包。各包不含宿主，请解压到固定目录，在解压目录运行对应命令。首次可去掉 --apply 预览。
+
+| Client 客户端 | Download 下载 | Setup 接入 |
+|---|---|---|
+| Windows x64 | [GuiPilot.Host.exe](https://github.com/213846132-byte/gui-pilot/releases/latest/download/GuiPilot.Host.exe) | Save and run in 保存并启动于 `%LOCALAPPDATA%\GuiPilot\app\host` |
+| Codex | [gui-pilot-codex.zip](https://github.com/213846132-byte/gui-pilot/releases/latest/download/gui-pilot-codex.zip) | `node scripts/setup-harness.mjs --harness codex --skill --apply` |
+| Claude Code | [gui-pilot-claude-code.zip](https://github.com/213846132-byte/gui-pilot/releases/latest/download/gui-pilot-claude-code.zip) | `node scripts/setup-harness.mjs --harness claude --skill --apply` |
+| OpenCode | [gui-pilot-opencode.zip](https://github.com/213846132-byte/gui-pilot/releases/latest/download/gui-pilot-opencode.zip) | `node scripts/setup-harness.mjs --harness opencode --skill --apply` |
+| Cursor | [gui-pilot-cursor.zip](https://github.com/213846132-byte/gui-pilot/releases/latest/download/gui-pilot-cursor.zip) | `node scripts/setup-harness.mjs --harness cursor --apply` |
+| DSH | [dsh-gui-pilot.zip](https://github.com/213846132-byte/gui-pilot/releases/latest/download/dsh-gui-pilot.zip) | `dsh plugin --profile default add "C:\Tools\dsh-gui-pilot"` |
+
+For ZIP installs use the extracted MCP server. For DSH replace the profile and folder, then enable the native bundle. Alternatively use `@deepseek-ai/dsh-mcp-client` with a stdio adapter. Enable only one route. Restart the MCP client and try `gui_status` followed by `gui_windows`.
+
+ZIP 安装使用解压目录内的 MCP 脚本。DSH 请替换配置名和路径，在插件管理中启用原生插件，也可用上述 MCP 客户端接入 stdio，二选一。重启 MCP 客户端，依次调用 `gui_status` 和 `gui_windows`。
+
+### Source install · 源码安装
+
+Run in PowerShell as the desktop user. This publishes the executable, registers or updates the limited interactive **GUI Pilot Host** logon task and checks health. Replace codex with another client name as needed.
+
+用当前桌面用户在源码根目录执行。安装脚本发布宿主，注册或更新普通权限登录任务并检查健康状态。可把 codex 换成其他客户端名。
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\install.ps1
-node .\scripts\migrate-configs.mjs
+node scripts/setup-harness.mjs --harness codex
+.\scripts\setup-harness.ps1 -Harness codex -Skill -Apply
 ```
 
-Default install · 默认安装位置 — `%LOCALAPPDATA%\GuiPilot\app`. Set `$env:GUI_PILOT_HOME` before both commands or pass `-InstallRoot` to both PowerShell scripts (`--install-root` for Node). Use a dedicated directory. `-InstallSkill` copies the optional skill into `skill\gui-pilot` under that directory.
+`--harness all` previews all clients by default. `--apply` updates the four MCP configs. DSH always prints manual instructions. `--skill` copies skills for Codex, Claude and OpenCode. Backups of changed files go to `%LOCALAPPDATA%\GuiPilot\config-backups`. Restore the printed backup to its original path to undo an update. For a custom source install set `GUI_PILOT_HOME` before installing and configuring.
 
-自定义位置时，两条命令运行前统一设置 `$env:GUI_PILOT_HOME`，或给两个 PowerShell 脚本都传 `-InstallRoot`（Node 用 `--install-root`）。请选择专用目录，安装时可加 `-InstallSkill` 将技能文件复制到安装目录下的 `skill\gui-pilot`。
+默认预览全部客户端，`--apply` 会修改四份 MCP 配置，DSH 始终只打印说明。`--skill` 可为前三种客户端复制技能。已有文件在修改前备份到上述目录，回滚时按输出路径复制回原位。自定义源码安装目录时请先设置 `GUI_PILOT_HOME`。
 
-## MCP stdio · 接入客户端
+| Harness | Default file 默认配置 |
+|---|---|
+| codex | `~/.codex/config.toml` |
+| claude | `~/.claude.json` |
+| opencode | `~/.config/opencode/opencode.json` |
+| cursor | `~/.cursor/mcp.json` |
 
-Merge the generated entry into your client's server list. For clients with a form, use `node` as the command and the absolute path as a single argument. Replace the example path below. Restart the client, call `gui_status`, then `gui_windows`.
+Use `--config` with one client for strict JSON or simple Codex TOML. Merge complex TOML and JSON with comments manually. For a Claude project use the command below. The bundled Claude plugin is an alternative to writing a config.
 
-把生成的条目合并到客户端已有的服务器列表。表单式客户端填写命令 `node`，将脚本绝对路径作为一个参数。下方路径仅作示例。重启客户端后依次调用 `gui_status` 和 `gui_windows`。
-
-```json
-{
-  "mcpServers": {
-    "desktop-control": {
-      "command": "node",
-      "args": ["C:\\Tools\\GuiPilot\\mcp\\server.mjs"]
-    }
-  }
-}
-```
-
-For TOML clients such as Codex · 使用 TOML 的客户端可按此填写
-
-```toml
-[mcp_servers.desktop-control]
-command = "node"
-args = ['C:\Tools\GuiPilot\mcp\server.mjs']
-```
-
-**Optional migration · 可选迁移**  
-Preview one existing file with `--config` (strict JSON, `opencode.json` or simple Codex TOML with single-line arguments). Only `--t3` discovers T3 Antigravity profiles. Add `--apply` to write after review. Backups go to `%LOCALAPPDATA%\GuiPilot\config-backups`. PowerShell equivalents are `-Config`, `-T3` and `-Apply`.
-
-用 `--config` 预览单个已有配置文件，支持标准 JSON、`opencode.json` 和参数写在单行的简单 Codex TOML。只有 `--t3` 才查找 T3 的 Antigravity 配置。确认预览后追加 `--apply` 才会备份并写入。复杂 TOML 或带注释的 JSON 请手动合并。
+指定单个客户端后可用 `--config` 选择标准 JSON 或简单的 Codex TOML。复杂 TOML 和带注释的 JSON 请手动合并。下例配置 Claude 项目，也可单独加载随包提供的 Claude 插件。
 
 ```powershell
-node .\scripts\migrate-configs.mjs --config .\client.json
-node .\scripts\migrate-configs.mjs --t3
+node scripts/setup-harness.mjs --harness claude --config .mcp.json --apply
 ```
 
 ## Controls · 操作约定
@@ -87,7 +89,7 @@ The main host requires **127.0.0.1:38420**. Only sandbox mode accepts a differen
 
 ```powershell
 Get-NetTCPConnection -LocalPort 38420 -State Listen | Select-Object LocalAddress, OwningProcess
-(Get-ScheduledTask -TaskName 'T3 GUI Pilot Host').Actions
+(Get-ScheduledTask -TaskName 'GUI Pilot Host').Actions
 (Get-Command node.exe).Source
 ```
 
@@ -98,8 +100,8 @@ Remove the client entry and close connected clients first to prevent automatic r
 先移除客户端条目并关闭已连接的客户端，避免任务自动重建。核实上述任务路径后执行下面的命令，再删除专用安装目录。清理数据目录前请检查备份，需要回退时先恢复原配置。
 
 ```powershell
-Stop-ScheduledTask -TaskName 'T3 GUI Pilot Host'
-Unregister-ScheduledTask -TaskName 'T3 GUI Pilot Host' -Confirm:$false
+Stop-ScheduledTask -TaskName 'GUI Pilot Host'
+Unregister-ScheduledTask -TaskName 'GUI Pilot Host' -Confirm:$false
 ```
 
 [Architecture · 架构](docs/DESIGN.md) · [Verification · 验证](docs/REPORT.md) · [MIT License](LICENSE)

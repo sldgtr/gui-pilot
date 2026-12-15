@@ -1,14 +1,18 @@
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { homedir } from 'node:os';
 import { execFile, spawn } from 'node:child_process';
 import { readFile, mkdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
 export const execute = promisify(execFile);
-export const root = fileURLToPath(new URL('../../', import.meta.url));
-export const data = join(process.env.LOCALAPPDATA, 'GuiPilot');
-export const taskName = 'T3 GUI Pilot Host';
+export const data = join(process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local'), 'GuiPilot');
+const adjacent = fileURLToPath(new URL('../../', import.meta.url));
+export const root = process.env.GUI_PILOT_HOME || process.env.GUI_PILOT_INSTALL_ROOT ||
+  (existsSync(join(adjacent, 'host', 'GuiPilot.Host.exe')) ? adjacent : join(data, 'app'));
+export const taskName = 'GUI Pilot Host';
 export const hostExe = join(root, 'host', 'GuiPilot.Host.exe');
 export const tokenFile = join(data, 'token');
 export const main = { url: 'http://127.0.0.1:38420', tokenFile };
@@ -48,7 +52,7 @@ export async function hostRequest(endpoint, path, args, timeout = 12000) {
 }
 
 export async function healthy(endpoint) {
-  try { return (await hostRequest(endpoint, '/health', undefined, 300)).host === 't3-gui-pilot'; }
+  try { return (await hostRequest(endpoint, '/health', undefined, 300)).host === 'gui-pilot'; }
   catch { return false; }
 }
 
@@ -86,11 +90,13 @@ async function start() {
   let scheduled = false;
   try { await run(); scheduled = true; }
   catch {
+    if (!existsSync(hostExe)) throw new PilotError('host_unavailable', hostExe);
     try { await register(); await run(); scheduled = true; }
     catch { /* Explorer can launch the GUI executable in the interactive shell. */ }
   }
 
   const fallback = () => {
+    if (!existsSync(hostExe)) return;
     const launcher = spawn('explorer.exe', [hostExe], { windowsHide: true, stdio: 'ignore' });
     launcher.on('error', () => {});
     launcher.unref();

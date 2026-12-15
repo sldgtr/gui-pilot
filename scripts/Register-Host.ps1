@@ -4,7 +4,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $hostPath = (Get-Item -LiteralPath $HostExecutable).FullName
-$taskName = 'T3 GUI Pilot Host'
+$taskName = 'GUI Pilot Host'
 $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
 $action = New-ScheduledTaskAction -Execute $hostPath -WorkingDirectory ([IO.Path]::GetDirectoryName($hostPath))
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited

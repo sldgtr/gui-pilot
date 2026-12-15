@@ -20,7 +20,7 @@ if ($Mode -eq 'parent') {
     return
 }
 if ($Mode -eq 'cold') {
-    $task = Get-ScheduledTask -TaskName 'T3 GUI Pilot Host'
+    $task = Get-ScheduledTask -TaskName 'GUI Pilot Host'
     $expected = Join-Path $InstallRoot 'host\GuiPilot.Host.exe'
     if ($task.Actions.Execute -ne $expected -or $task.Actions.Arguments -match 'test-hooks') { throw 'Unexpected scheduled task' }
     if ($task.State -eq 'Running') { Stop-ScheduledTask -InputObject $task }

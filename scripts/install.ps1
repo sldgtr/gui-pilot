@@ -7,7 +7,7 @@ $ErrorActionPreference = 'Stop'
 $InstallRoot = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($InstallRoot)
 $source = Split-Path -Parent $PSScriptRoot
 $stage = Join-Path $source '.artifacts\publish'
-$taskName = 'T3 GUI Pilot Host'
+$taskName = 'GUI Pilot Host'
 dotnet publish (Join-Path $source 'host\GuiPilot.Host') -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o $stage --nologo
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($LASTEXITCODE)" }
 $folder = Join-Path $InstallRoot 'host'
@@ -54,7 +54,7 @@ while ([DateTime]::UtcNow -lt $until) {
         try {
             $token = (Get-Content -Raw -LiteralPath $tokenPath).Trim()
             $health = Invoke-RestMethod 'http://127.0.0.1:38420/health' -Headers @{ Authorization = "Bearer $token" } -TimeoutSec 1
-            if ($health.host -eq 't3-gui-pilot') {
+            if ($health.host -eq 'gui-pilot') {
                 Write-Output "Installed $destination"
                 Write-Output "Healthy PID $($health.pid) via task $taskName"
                 return

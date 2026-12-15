@@ -20,7 +20,7 @@ internal static class Program
         {
             var settings = Settings.Parse(args);
             logs = settings.Logs;
-            var mutexName = settings.Sandbox ? "Local\\T3GuiPilotHost-Sandbox-" + settings.Port : "Local\\T3GuiPilotHost";
+            var mutexName = settings.Sandbox ? "Local\\GuiPilotHost-Sandbox-" + settings.Port : "Local\\GuiPilotHost";
             using var instance = new Mutex(true, mutexName, out var acquired);
             if (!acquired) return;
             Directory.CreateDirectory(settings.Data);
@@ -68,7 +68,7 @@ internal static class Program
                     });
                 }
             });
-            app.MapGet("/health", () => new { ok = true, host = "t3-gui-pilot", pid = Environment.ProcessId, paused = pilot.Paused });
+            app.MapGet("/health", () => new { ok = true, host = "gui-pilot", pid = Environment.ProcessId, paused = pilot.Paused });
             app.MapPost("/api/{tool}", async (string tool, HttpContext context) =>
             {
                 if (!tool.StartsWith("gui_", StringComparison.Ordinal)) throw new PilotException("unknown_tool");

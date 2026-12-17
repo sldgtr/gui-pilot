@@ -11,4 +11,4 @@ description: 控制 Windows 桌面应用与 L4 独立工位。适用于后台读
 
 `allowForeground: false` 会拒绝 `input` 和 `focus`，主桌面还受 `policy.allowForegroundInput` 限制。`gui_window` 的 `minimize` 请求非激活最小化，`close` 发送 WM_CLOSE，可能触发保存提示。用 `gui_windows` 核实结果。
 
-遇见 `paused_by_user` 即停止动作，告知用户可用 Ctrl+Alt+Esc 或托盘菜单恢复。密码框、密码管理器及支付窗口交给用户亲自操作。读取截图失败时保留具体错误，按窗口重新定位。
+遇见 `paused_by_user` 即停止动作，告知用户可用悬浮条「恢复」、Ctrl+Alt+Esc 或托盘菜单恢复（前台接管期间用户连按两下 Esc 也可急停）。遇见 `user_yielding` 表示用户正在操作鼠标或键盘，系统已自动让权冷却（默认 5 秒），不要立即重试抢焦点。密码框、密码管理器及支付窗口交给用户亲自操作。读取截图失败时保留具体错误，按窗口重新定位。

@@ -9,32 +9,37 @@ internal sealed class Actions
     private readonly Settings settings;
     private readonly Windows windows;
     private readonly Automation automation;
-    private readonly Func<long> userInput;
-    private readonly Func<bool> paused;
+    private readonly Pilot pilot;
 
-    internal Actions(Settings settings, Windows windows, Automation automation, Func<long> userInput, Func<bool> paused)
+    internal Actions(Settings settings, Windows windows, Automation automation, Pilot pilot)
     {
         this.settings = settings;
         this.windows = windows;
         this.automation = automation;
-        this.userInput = userInput;
-        this.paused = paused;
+        this.pilot = pilot;
     }
 
     private void Check(CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (paused()) throw new PilotException("paused_by_user", "用户已暂停 GUI Pilot");
+        if (pilot.Paused) throw new PilotException("paused_by_user", "用户已暂停 GUI Pilot");
     }
 
-    internal object Run(string tool, WindowInfo window, JsonNode args, CancellationToken token)
+    internal object Run(string tool, WindowInfo window, JsonNode args, CancellationToken token, Action begin)
     {
         var intent = tool[4..];
-        if (intent == "window") return Window(window, args, token);
+        if (intent == "window")
+        {
+            if (args.Str("action") == "focus" && (!settings.Policy.Foreground || (args.Has("allowForeground") && !args.Flag("allowForeground"))))
+                throw new PilotException("foreground_not_allowed");
+            begin();
+            return Window(window, args, token);
+        }
         var mode = args.Str("mode") ?? "auto";
         if (mode is not ("auto" or "input")) throw new PilotException("invalid_mode");
-        if (mode == "input" && !settings.Policy.AllowsInput(settings.Sandbox, args.Flag("allowForeground", true)))
-            throw new PilotException("foreground_not_allowed", "策略或调用参数禁止前台输入");
+        if (mode == "input" && (!settings.Policy.AllowsInput(settings.Sandbox, args.Flag("allowForeground")) ||
+            (args.Has("allowForeground") && !args.Flag("allowForeground"))))
+            throw new PilotException("foreground_not_allowed", "物理输入需要本次明确授权");
         var target = automation.Resolve(window, args, token, intent);
         Automation.Check(target);
         if (target is { Info.Enabled: false }) throw new PilotException("element_disabled");
@@ -55,6 +60,7 @@ internal sealed class Actions
             }
         }
         Check(token);
+        begin();
         var method = mode == "input" ? Physical(intent, window, args, point, token)
             : Background(intent, window, args, target, point, token);
         return new { method, window.Hwnd, window.DpiScale };
@@ -271,19 +277,18 @@ internal sealed class Actions
 
     private string Physical(string intent, WindowInfo window, JsonNode args, Point? point, CancellationToken token)
     {
-        var before = userInput();
-        if (!settings.Sandbox && (Environment.TickCount64 - before < 300 || Native.IdleMs() < 300))
-            throw new PilotException("user_active", "用户正在操作");
-        Native.GetCursorPos(out var cursor);
+        var haveCursor = Native.GetCursorPos(out var cursor);
         var previous = Native.GetForegroundWindow();
         void Safe()
         {
             Check(token);
-            if (!settings.Sandbox && userInput() != before) throw new PilotException("user_active", "已因用户输入中止");
+            if (pilot.Input.Interrupted) throw pilot.Input.Rejection(Environment.TickCount64);
             if (Native.GetForegroundWindow() != window.Handle) throw new PilotException("foreground_lost");
         }
         try
         {
+            Check(token);
+            if (pilot.Input.Interrupted) throw pilot.Input.Rejection(Environment.TickCount64);
             if (previous != window.Handle && !Native.FocusWindow(window.Handle)) throw new PilotException("focus_denied");
             Safe();
             switch (intent)
@@ -322,7 +327,13 @@ internal sealed class Actions
                                     Thread.Sleep(12);
                                 }
                         }
-                        finally { Native.PhysicalMouse(last, click.PhysicalUp); }
+                        finally
+                        {
+                            // Release the held button without moving the user's cursor back to the drag path.
+                            if (pilot.Input.Interrupted || token.IsCancellationRequested || pilot.Paused)
+                                Native.ReleaseMouse(click.PhysicalUp);
+                            else Native.PhysicalMouse(last, click.PhysicalUp);
+                        }
                     }
                     break;
                 }
@@ -341,13 +352,23 @@ internal sealed class Actions
                     break;
                 default: throw new PilotException("unknown_action");
             }
+            Check(token);
+            if (pilot.Input.Interrupted) throw pilot.Input.Rejection(Environment.TickCount64);
             return "send_input";
         }
         finally
         {
-            if (settings.Sandbox || userInput() == before) Native.SetCursorPos(cursor.X, cursor.Y);
-            if (previous != IntPtr.Zero && previous != window.Handle && Native.GetForegroundWindow() == window.Handle)
-                Native.SetForegroundWindow(previous);
+            if (!pilot.Input.Interrupted && !pilot.Paused && !token.IsCancellationRequested)
+            {
+                if (haveCursor && Native.GetCursorPos(out var current) && current != cursor)
+                {
+                    pilot.Motion.ExpectRestore(cursor, Environment.TickCount64);
+                    Native.SetCursorPos(cursor.X, cursor.Y);
+                }
+                if (!pilot.Input.Interrupted && previous != IntPtr.Zero && previous != window.Handle &&
+                    Native.GetForegroundWindow() == window.Handle)
+                    Native.SetForegroundWindow(previous);
+            }
         }
 
         void Chord(IEnumerable<int> keys)
@@ -404,7 +425,9 @@ internal sealed class Actions
                 else if (Native.IsZoomed(hwnd)) Native.ShowWindowAsync(hwnd, 4);
                 break;
             case "minimize":
-                if (!Native.ShowWindowAsync(hwnd, 7)) throw new PilotException("minimize_failed"); // SW_SHOWMINNOACTIVE
+                if (Native.GetForegroundWindow() == hwnd && pilot.YieldRemainingMs > 0)
+                    throw pilot.Input.Rejection(Environment.TickCount64);
+                Native.ShowWindowAsync(hwnd, 7);
                 break;
             case "maximize":
             {
@@ -424,12 +447,16 @@ internal sealed class Actions
             case "bottom": Windows.Position(hwnd, Native.Bottom, Windows.NoGeometry); break;
             case "topmost": Windows.Position(hwnd, args.Flag("enabled", true) ? Native.Topmost : Native.NotTopmost, Windows.NoGeometry); break;
             case "close":
+                if (Native.GetForegroundWindow() == hwnd && pilot.YieldRemainingMs > 0)
+                    throw pilot.Input.Rejection(Environment.TickCount64);
                 Native.Post(hwnd, Native.Close);
                 break;
             case "focus":
-                if (!settings.Policy.AllowsInput(settings.Sandbox, args.Flag("allowForeground", true))) throw new PilotException("foreground_not_allowed");
-                if (Native.IdleMs() < 300) throw new PilotException("user_active");
-                if (!Native.FocusWindow(hwnd)) throw new PilotException("focus_denied");
+                if (pilot.Input.Interrupted) throw pilot.Input.Rejection(Environment.TickCount64);
+                var focused = Native.FocusWindow(hwnd);
+                Check(token);
+                if (pilot.Input.Interrupted) throw pilot.Input.Rejection(Environment.TickCount64);
+                if (!focused) throw new PilotException("focus_denied");
                 break;
             default: throw new PilotException("unknown_window_action");
         }

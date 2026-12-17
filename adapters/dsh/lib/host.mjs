@@ -39,15 +39,22 @@ export async function hostRequest(endpoint, path, args, timeout = 12000) {
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
     throw new PilotError('invalid_endpoint');
   }
+  const caller = (process.env.GUI_PILOT_CALLER ?? '').replace(/[^\x20-\x7e]|[\[\]]/g, '').trim().slice(0, 40);
   const response = await fetch(url, {
     method: args === undefined ? 'GET' : 'POST',
-    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json',
+      ...(caller ? { 'X-GuiPilot-Caller': caller } : {}) },
     body: args === undefined ? undefined : JSON.stringify(args),
     redirect: 'error',
     signal: AbortSignal.timeout(timeout)
   });
   const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new PilotError(result.error ?? 'http_' + response.status, result.message ?? result.error);
+  if (!response.ok) {
+    const error = new PilotError(result.error ?? 'http_' + response.status, result.message ?? result.error);
+    if (error.code === 'user_yielding' && Number.isInteger(result.yieldRemainingMs))
+      error.yieldRemainingMs = result.yieldRemainingMs;
+    throw error;
+  }
   return result;
 }
 

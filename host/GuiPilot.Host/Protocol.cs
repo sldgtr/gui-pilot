@@ -33,6 +33,7 @@ internal sealed class Policy
     private readonly string[] titles;
     internal bool Foreground { get; }
     internal bool Overlay { get; }
+    internal int UserYieldCooldownMs { get; }
     internal bool BorderlessWgcConsent { get; }
     internal int Timeout { get; }
     internal int HotkeyModifiers { get; }
@@ -44,7 +45,8 @@ internal sealed class Policy
         processes = DefaultProcesses.Concat(policy?["blockedProcesses"].Strings() ?? Array.Empty<string>()).ToArray();
         titles = DefaultTitles.Concat(policy?["blockedTitles"].Strings() ?? Array.Empty<string>()).ToArray();
         Foreground = policy.Flag("allowForegroundInput", true);
-        Overlay = config.Flag("showOverlay");
+        Overlay = config.Flag("showOverlay", true);
+        UserYieldCooldownMs = Math.Clamp(policy.Num("userYieldCooldownMs", 5000), 0, 60000);
         BorderlessWgcConsent = config?["capture"].Flag("wgcBorderlessConsent") == true;
         Timeout = Math.Clamp(config.Num("uiaTimeoutMs", 8000), 100, 60000);
         var hotkey = Keyboard.Parse(config.Str("pauseHotkey") ?? "ctrl+alt+esc");
@@ -61,7 +63,7 @@ internal sealed class Policy
         "^" + Regex.Escape(pattern).Replace("\\*", ".*").Replace("\\?", ".") + "$",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
 
-    internal bool AllowsInput(bool sandbox, bool explicitlyAllowed = true) => explicitlyAllowed && (sandbox || Foreground);
+    internal bool AllowsInput(bool sandbox, bool explicitlyAllowed = true) => sandbox || Foreground;
 }
 
 internal sealed record Settings(bool Sandbox, IPAddress Bind, int Port, string Data, string TokenFile,

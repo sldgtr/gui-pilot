@@ -73,12 +73,12 @@ Use `target.hwnd` with `gui_snapshot`, then pass a fresh `ref` to `gui_click` or
 
 用 `target.hwnd` 指定窗口，调用 `gui_snapshot` 后把最新的 `ref` 传给 `gui_click` 或 `gui_read`。坐标默认是窗口内的物理像素，操作后重新截图核实。`gui_window` 的 `minimize` 请求非激活最小化，`close` 发送 `WM_CLOSE`，可能弹出保存提示。两者均为异步请求，请用 `gui_windows` 确认结果。
 
-`mode: "auto"` is the default. Explicit `mode: "input"` or window action `focus` can interrupt the user. `allowForeground: false` vetoes either request. To disable both on the main desktop, merge the following into `%LOCALAPPDATA%\GuiPilot\config.json` and restart the host. Pause or resume via **Ctrl+Alt+Esc** or the tray menu.
+`mode: "auto"` is the default. Explicit `mode: "input"` or window action `focus` can interrupt the user and shows a glowing breathing border on the active display plus a draggable top control pill (excluded from screen capture via `WDA_EXCLUDEFROMCAPTURE`); silent background actions never show the border. Moving the mouse or pressing a key during takeover yields control automatically for a cooldown (`policy.userYieldCooldownMs`, default `5000` ms, returning `user_yielding`). Double-press **Esc** during foreground takeover or click **Stop** on the pill to pause immediately; pause or resume anytime via **Ctrl+Alt+Esc** or the tray menu. `allowForeground: false` vetoes `input` and `focus`. Set `GUI_PILOT_CALLER` (or send `X-GuiPilot-Caller`) to show the caller badge on the pill and in audit logs. To customize or disable foreground input / overlay on the main desktop, merge into `%LOCALAPPDATA%\GuiPilot\config.json` and restart the host.
 
-默认使用 `auto`。显式选择 `input` 或 `focus` 可能打断用户，单次调用传 `allowForeground: false` 可拒绝这两种操作。要在主桌面禁用两者，将下列内容合并到上述配置文件并重启宿主。可用 **Ctrl+Alt+Esc** 或托盘菜单暂停和恢复。
+默认使用 `auto`。显式选择 `input` 或 `focus` 会触发前台接管：在目标显示器四周亮起发光呼吸边框，并在顶部弹出可拖动控制胶囊（均已排除在截屏与 OCR 之外）；后台静默操作不亮边框。接管期间你一动鼠标或按键即自动让权进入冷却（`policy.userYieldCooldownMs`，默认 `5000` ms，冷却期返回 `user_yielding`）。前台接管时**连按两下 Esc** 或点击胶囊 **「停止接管」** 按钮可立刻暂停，平时也可用 **Ctrl+Alt+Esc** 或托盘菜单暂停/恢复。单次调用传 `allowForeground: false` 可拒绝 `input` 和 `focus`；设置环境变量 `GUI_PILOT_CALLER`（或请求头 `X-GuiPilot-Caller`）可在胶囊和审计日志中标明调用来源。可在上述配置文件中自定义策略并重启宿主：
 
 ```json
-{ "policy": { "allowForegroundInput": false } }
+{ "showOverlay": true, "policy": { "allowForegroundInput": true, "userYieldCooldownMs": 5000 } }
 ```
 
 ## Troubleshooting · 故障排查

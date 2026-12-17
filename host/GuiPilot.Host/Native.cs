@@ -55,6 +55,9 @@ internal static class Native
         [FieldOffset(0)] internal KeyInput Key;
     }
     [StructLayout(LayoutKind.Sequential)] private struct Input { internal uint Type; internal InputUnion Data; }
+    [DllImport("user32")] internal static extern bool SetWindowDisplayAffinity(IntPtr hwnd, uint affinity);
+    [DllImport("user32", EntryPoint = "GetWindowLongW")] internal static extern int GetWindowLong(IntPtr hwnd, int index);
+    [DllImport("user32", EntryPoint = "SetWindowLongW")] internal static extern int SetWindowLong(IntPtr hwnd, int index, int value);
     internal delegate bool Enumerate(IntPtr hwnd, IntPtr extra);
     internal delegate IntPtr Hook(int code, IntPtr value, IntPtr data);
 
@@ -214,6 +217,9 @@ internal static class Native
         };
         Send(new Input { Type = 1, Data = new InputUnion { Key = keyboard } });
     }
+
+    internal static void ReleaseMouse(uint flags) =>
+        Send(new Input { Data = new InputUnion { Mouse = new MouseInput { Flags = flags } } });
 
     internal static void PhysicalMouse(Point point, uint flags, int data = 0)
     {

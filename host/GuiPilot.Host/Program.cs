@@ -55,7 +55,9 @@ internal static class Program
                 catch (PilotException ex)
                 {
                     context.Response.StatusCode = ex.Code == "paused_by_user" ? 423 : 400;
-                    await context.Response.WriteAsJsonAsync(new { error = ex.Code, message = ex.Message });
+                    if (ex.Code == "user_yielding")
+                        await context.Response.WriteAsJsonAsync(new { error = ex.Code, message = ex.Message, yieldRemainingMs = pilot.YieldRemainingMs });
+                    else await context.Response.WriteAsJsonAsync(new { error = ex.Code, message = ex.Message });
                 }
                 catch (Exception ex)
                 {
@@ -68,12 +70,22 @@ internal static class Program
                     });
                 }
             });
-            app.MapGet("/health", () => new { ok = true, host = "gui-pilot", pid = Environment.ProcessId, paused = pilot.Paused });
+            static string? Caller(HttpContext context) => Takeover.Caller(context.Request.Headers["X-GuiPilot-Caller"].FirstOrDefault());
+            app.MapGet("/health", () =>
+            {
+                var remaining = pilot.YieldRemainingMs;
+                return new
+                {
+                    ok = true, host = "gui-pilot", pid = Environment.ProcessId, paused = pilot.Paused,
+                    overlayEnabled = settings.Policy.Overlay, foregroundActive = pilot.ForegroundActive,
+                    yielding = remaining > 0, yieldRemainingMs = remaining, activeCaller = pilot.ActiveCaller
+                };
+            });
             app.MapPost("/api/{tool}", async (string tool, HttpContext context) =>
             {
                 if (!tool.StartsWith("gui_", StringComparison.Ordinal)) throw new PilotException("unknown_tool");
                 var args = (await JsonSerializer.DeserializeAsync<JsonNode>(context.Request.Body, cancellationToken: context.RequestAborted)).Obj();
-                return Results.Json(await pilot.Call(tool, args, context.RequestAborted), Json.Options);
+                return Results.Json(await pilot.Call(tool, args, context.RequestAborted, Caller(context)), Json.Options);
             });
             app.MapPost("/guard", () => { pilot.Guard(); return new { ok = true }; });
             app.MapPost("/audit", async (HttpContext context) =>
@@ -82,17 +94,26 @@ internal static class Program
                 var tool = note.Str("tool") ?? "";
                 if (!(tool.StartsWith("cdp_", StringComparison.Ordinal) || tool.StartsWith("workstation_", StringComparison.Ordinal)))
                     throw new PilotException("invalid_audit_tool");
-                pilot.Audit(tool, note.Str("process"), note.Str("title"), note.Str("method"), note.Str("result") ?? "unknown", note.Num("elapsedMs"));
+                pilot.Audit(tool, note.Str("process"), note.Str("title"), note.Str("method"), note.Str("result") ?? "unknown", note.Num("elapsedMs"), Caller(context));
                 return Results.Ok();
             });
             if (settings.Sandbox)
                 app.MapPost("/exec", async (HttpContext context) =>
                 {
                     var args = (await JsonSerializer.DeserializeAsync<JsonNode>(context.Request.Body, cancellationToken: context.RequestAborted)).Obj();
-                    return Results.Json(await pilot.Call("exec", args, context.RequestAborted), Json.Options);
+                    return Results.Json(await pilot.Call("exec", args, context.RequestAborted, Caller(context)), Json.Options);
                 });
             if (settings.TestHooks)
+            {
                 app.MapPost("/test/pause", () => { pilot.SetPaused(true); return new { paused = true }; });
+                app.MapPost("/test/overlay", async (HttpContext context) =>
+                {
+                    var body = (await JsonSerializer.DeserializeAsync<JsonNode>(context.Request.Body, cancellationToken: context.RequestAborted)).Obj();
+                    var state = body.Str("state") ?? body.Str("mode") ?? "";
+                    pilot.Preview(state, Caller(context));
+                    return Results.Json(new { state, overlayEnabled = settings.Policy.Overlay });
+                });
+            }
 
             using var tray = new Tray(pilot, settings);
             using var cleanup = new System.Threading.Timer(_ => pilot.Cleanup(), null, TimeSpan.Zero, TimeSpan.FromMinutes(20));
@@ -104,6 +125,7 @@ internal static class Program
             }
             finally
             {
+                pilot.SetPaused(true);
                 using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(3));
                 app.StopAsync(stop.Token).GetAwaiter().GetResult();
                 app.DisposeAsync().AsTask().GetAwaiter().GetResult();

@@ -13,6 +13,7 @@ internal sealed class Tray : ApplicationContext
     private readonly Native.Hook keyboardHook, mouseHook;
     private readonly IntPtr keyboard, mouse;
     private readonly Overlay? overlay;
+    private readonly DoubleEscape escape = new();
     private readonly Icon inactive = MakeIcon(Color.FromArgb(44, 137, 86));
     private readonly Icon active = MakeIcon(Color.FromArgb(51, 109, 207));
     private readonly Icon paused = MakeIcon(Color.FromArgb(187, 54, 67));
@@ -32,24 +33,57 @@ internal sealed class Tray : ApplicationContext
             status, new ToolStripSeparator(), new ToolStripMenuItem("退出", null, (_, _) => ExitThread())
         });
         notify = new NotifyIcon { Icon = inactive, Text = "GUI Pilot · 空闲", Visible = true, ContextMenuStrip = menu };
-        if (settings.Policy.Overlay) overlay = new Overlay();
+        if (settings.Policy.Overlay) overlay = new Overlay(pilot, settings.Logs);
+        if (Native.GetCursorPos(out var point)) pilot.Motion.Moved(point, true, Environment.TickCount64);
         pilot.StateChanged += Refresh;
         pilot.ActionStarted += ShowOverlay;
         if (!Native.RegisterHotKey(receiver.Handle, 1, (uint)settings.Policy.HotkeyModifiers, (uint)settings.Policy.HotkeyKey) &&
             !settings.Sandbox)
             Program.Log(settings.Logs, new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "无法注册暂停热键"));
 
-        keyboardHook = (code, value, data) => OnInput(code, value, data, 8, 0x10);
-        mouseHook = (code, value, data) => OnInput(code, value, data, 12, 1);
+        keyboardHook = (code, value, data) => OnInput(code, value, data, 8, 0x10, false);
+        mouseHook = (code, value, data) => OnInput(code, value, data, 12, 1, true);
         var module = Native.GetModuleHandle(null);
         keyboard = Native.SetWindowsHookEx(13, keyboardHook, module, 0);
+        if (keyboard == IntPtr.Zero && !settings.Sandbox)
+            Program.Log(settings.Logs, new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "无法安装键盘钩子"));
         mouse = Native.SetWindowsHookEx(14, mouseHook, module, 0);
+        if (mouse == IntPtr.Zero && !settings.Sandbox)
+            Program.Log(settings.Logs, new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "无法安装鼠标钩子"));
     }
 
-    private IntPtr OnInput(int code, IntPtr value, IntPtr data, int flagsOffset, int injected)
+    private IntPtr OnInput(int code, IntPtr value, IntPtr data, int flagsOffset, int injected, bool isMouse)
     {
-        if (code >= 0 && (Marshal.ReadInt32(data, flagsOffset) & injected) == 0)
-            Interlocked.Exchange(ref pilot.LastUserInput, Environment.TickCount64);
+        if (code >= 0)
+        {
+            var now = Environment.TickCount64;
+            bool synthetic = (Marshal.ReadInt32(data, flagsOffset) & injected) != 0;
+            var message = (uint)value.ToInt64();
+            if (isMouse)
+            {
+                var pt = new Point(Marshal.ReadInt32(data), Marshal.ReadInt32(data, 4));
+                if (!synthetic && overlay?.ContainsScreenPoint(pt) == true)
+                    return Native.CallNextHookEx(IntPtr.Zero, code, value, data);
+                if (message == Native.MouseMove)
+                {
+                    if (pilot.Motion.Moved(pt, synthetic, now))
+                        pilot.UserInput(now);
+                }
+                else if (!synthetic) pilot.UserInput(now);
+            }
+            else if (!synthetic)
+            {
+                if (message is Native.KeyDown or Native.SysKeyDown or Native.KeyUp or Native.SysKeyUp &&
+                    Marshal.ReadInt32(data) == 0x1B)
+                {
+                    bool plain = (Control.ModifierKeys & (Keys.Control | Keys.Alt)) == 0;
+                    bool watching = plain && !pilot.Paused && (pilot.ForegroundActive || overlay?.ForegroundVisible == true || pilot.RecentlyForeground);
+                    if (escape.Feed(now, message is Native.KeyDown or Native.SysKeyDown, watching))
+                        receiver.Post(() => pilot.SetPaused(true));
+                }
+                pilot.UserInput(now);
+            }
+        }
         return Native.CallNextHookEx(IntPtr.Zero, code, value, data);
     }
 
@@ -58,10 +92,10 @@ internal sealed class Tray : ApplicationContext
         notify.Icon = pilot.Paused ? paused : pilot.Busy ? active : inactive;
         notify.Text = "GUI Pilot · " + (pilot.Paused ? "已暂停" : pilot.Busy ? "执行中" : "空闲");
         pause.Text = pilot.Paused ? "恢复" : "暂停";
-        if (pilot.Paused) overlay?.Hide();
+        overlay?.Refresh();
     });
 
-    private void ShowOverlay(string title) => receiver.Post(() => { if (!pilot.Paused) overlay?.Display(title); });
+    private void ShowOverlay(Notice notice) => receiver.Post(() => overlay?.Display(notice));
     private static void Open(string path) => Process.Start(new ProcessStartInfo("explorer.exe", Native.Quote(path)) { UseShellExecute = true });
     private void WorkstationStatus()
     {
@@ -119,47 +153,6 @@ internal sealed class Tray : ApplicationContext
         {
             if (message.Msg == 0x0312 && message.WParam == new IntPtr(1)) hotkey();
             base.WndProc(ref message);
-        }
-    }
-
-    private sealed class Overlay : Form
-    {
-        private readonly Label label = new() { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter };
-        private readonly System.Windows.Forms.Timer timer = new() { Interval = 1400 };
-        internal Overlay()
-        {
-            FormBorderStyle = FormBorderStyle.None;
-            ShowInTaskbar = false;
-            StartPosition = FormStartPosition.Manual;
-            Size = new Size(340, 36);
-            BackColor = Color.FromArgb(32, 49, 68);
-            ForeColor = Color.White;
-            Controls.Add(label);
-            timer.Tick += (_, _) => { timer.Stop(); Hide(); };
-        }
-        protected override bool ShowWithoutActivation => true;
-        protected override CreateParams CreateParams
-        {
-            get
-            {
-                var value = base.CreateParams;
-                value.ExStyle |= 0x08000000 | 0x20 | 0x80 | 8;
-                return value;
-            }
-        }
-        internal void Display(string title)
-        {
-            var area = Screen.PrimaryScreen!.WorkingArea;
-            Location = new Point(area.Right - Width - 14, area.Top + 14);
-            label.Text = "AI 正在操作 " + (title.Length > 30 ? title[..30] + "…" : title);
-            Show();
-            timer.Stop();
-            timer.Start();
-        }
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing) timer.Dispose();
-            base.Dispose(disposing);
         }
     }
 }

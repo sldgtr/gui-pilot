@@ -78,7 +78,7 @@ internal static class Program
                 {
                     ok = true, host = "gui-pilot", pid = Environment.ProcessId, paused = pilot.Paused,
                     overlayEnabled = settings.Policy.Overlay, foregroundActive = pilot.ForegroundActive,
-                    yielding = remaining > 0, yieldRemainingMs = remaining, activeCaller = pilot.ActiveCaller
+                    yielding = remaining > 0, yieldRemainingMs = remaining, state = pilot.State, activeCaller = pilot.ForegroundActive ? pilot.Input.Owner : pilot.ActiveCaller
                 };
             });
             app.MapPost("/api/{tool}", async (string tool, HttpContext context) =>

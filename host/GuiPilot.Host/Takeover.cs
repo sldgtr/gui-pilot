@@ -35,7 +35,7 @@ internal sealed class MotionFilter
         lock (this) { restore = point; expires = now + 150; }
     }
 
-    internal bool Moved(Point point, bool injected, long now)
+    internal bool Moved(Point point, bool injected, long now, bool strict = false)
     {
         lock (this)
         {
@@ -43,7 +43,7 @@ internal sealed class MotionFilter
             if (expected || now > expires) restore = null;
             if (injected || expected || !anchor.HasValue) { anchor = point; return false; }
             long dx = (long)point.X - anchor.Value.X, dy = (long)point.Y - anchor.Value.Y;
-            if (dx * dx + dy * dy <= 9) return false;
+            if (dx * dx + dy * dy <= (strict ? 0 : 9)) return false;
             anchor = point;
             return true;
         }
@@ -52,10 +52,35 @@ internal sealed class MotionFilter
 
 internal sealed class Takeover
 {
-    private readonly int duration;
+    private int duration;
+    private long finishedAt;
+    internal void Update(int cooldown, int lease, long now)
+    {
+        lock (this)
+        {
+            if (until > now) Interlocked.Exchange(ref until, until - duration + cooldown);
+            duration = cooldown;
+            if (active && !Executing) { expires = finishedAt + lease; Expire(now); }
+        }
+    }
     private long? lastUser;
     private bool interrupted, active;
-    private long until;
+    private long until, expires;
+    internal string? Owner { get; private set; }
+    internal bool Executing { get; private set; }
+    internal void Finish(long now, int ms)
+    {
+        lock (this) { if (Executing) { Executing = false; finishedAt = now; expires = now + ms; } }
+    }
+    internal bool Expire(long now)
+    {
+        lock (this)
+        {
+            if (!active || Executing || now < expires) return false;
+            End();
+            return true;
+        }
+    }
     internal Takeover(int duration) => this.duration = Math.Clamp(duration, 0, 60000);
     internal long YieldUntilTick => Interlocked.Read(ref until);
     internal int Remaining(long now) => (int)Math.Clamp(YieldUntilTick - now, 0, 60000);
@@ -81,6 +106,7 @@ internal sealed class Takeover
     {
         lock (this)
         {
+            Expire(now);
             lastUser = now;
             if (!active || interrupted) return false;
             interrupted = true;
@@ -89,18 +115,86 @@ internal sealed class Takeover
         }
     }
 
-    internal void Begin(long now, uint? systemIdleMs = null)
+    private long releaseGeneration, captureSequence;
+    private CancellationTokenSource releaseSignal = new();
+    private bool capturing;
+    internal (long Generation, CancellationToken Signal) Ticket()
+    {
+        lock (this) return (releaseGeneration, releaseSignal.Token);
+    }
+    internal void Release()
+    {
+        CancellationTokenSource old;
+        lock (this)
+        {
+            releaseGeneration++;
+            old = releaseSignal;
+            releaseSignal = new();
+            End();
+        }
+        old.Cancel();
+    }
+    internal long Hide()
     {
         lock (this)
         {
+            if (Executing || capturing) throw new PilotException("capture_busy");
+            capturing = true;
+            return ++captureSequence;
+        }
+    }
+    internal bool Capturing { get { lock (this) return capturing; } }
+    internal bool Hidden(long sequence)
+    {
+        lock (this) return capturing && sequence == captureSequence;
+    }
+    internal void Restored(long sequence)
+    {
+        lock (this) if (sequence == captureSequence) capturing = false;
+    }
+    private IntPtr leaseTarget;
+    private int leasePid;
+    // Only a completed, still-live lease for the same known caller and window may skip warning.
+    internal bool StartAction(long now, uint? idle, string? caller, long generation, IntPtr target, int pid)
+    {
+        lock (this)
+        {
+            Expire(now);
+            var reuse = Active && !Executing && caller != null && caller == Owner &&
+                target != IntPtr.Zero && leaseTarget == target && pid == leasePid;
+            Begin(now, idle, caller, generation);
+            leaseTarget = target;
+            leasePid = pid;
+            return !reuse;
+        }
+    }
+
+    internal void Cooldown(long now)
+    {
+        lock (this)
+        {
+            End();
+            lastUser = now;
+            Interlocked.Exchange(ref until, Math.Max(until, now + Math.Max(duration, 3000)));
+        }
+    }
+
+    internal void Begin(long now, uint? systemIdleMs = null, string? owner = null, long? generation = null)
+    {
+        lock (this)
+        {
+            Expire(now);
+            if (generation.HasValue && generation != releaseGeneration) throw new PilotException("released");
+            if (capturing) throw new PilotException("unavailable");
             if (Remaining(now) > 0) throw Rejection(now);
-            if ((lastUser.HasValue && now - lastUser.Value < 300) || systemIdleMs is < 300)
+            if ((lastUser.HasValue && now - lastUser.Value < 300) || (!Active && systemIdleMs is < 300))
             {
                 Interlocked.Exchange(ref until, now + duration);
                 throw Rejection(now);
             }
             interrupted = false;
-            active = true;
+            Owner = owner;
+            Executing = active = true;
         }
     }
 
@@ -116,7 +210,8 @@ internal sealed class Takeover
 
     internal PilotException Rejection(long now) =>
         new("user_yielding", $"已让权给用户，剩余 {Remaining(now)} ms");
-    internal void End() { lock (this) active = false; }
+    internal void End() { lock (this) { interrupted |= active; active = Executing = false; Owner = null; leaseTarget = IntPtr.Zero; leasePid = 0; } }
 }
 
-internal sealed record Notice(IntPtr Target, string Title, string Tool, string? Caller, bool Foreground, string? Preview = null);
+internal sealed record Notice(IntPtr Target, string Title, string Tool, string? Caller, bool Foreground, string? Preview = null,
+    bool Warn = false, CancellationToken Cancellation = default);

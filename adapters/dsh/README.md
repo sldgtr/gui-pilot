@@ -2,7 +2,7 @@
 
 [English](README.en.md) · MIT
 
-直接在 Cordis 注册 22 个 Windows 桌面、Chromium 和 Windows Sandbox 工具。无需 npm 依赖、MCP 中转或编译。**插件包不含宿主。**
+直接在 Cordis 注册 23 个 Windows 桌面、Chromium 和 Windows Sandbox 工具。无需 npm 依赖、MCP 中转或编译。**插件包不含宿主。**
 
 1. 在已登录的 Windows x64 桌面，从 [GUI Pilot Releases](https://github.com/sldgtr/gui-pilot/releases) 下载 `GuiPilot.Host.exe`，保存到 `%LOCALAPPDATA%\GuiPilot\app\host\` 并启动。也可在 GUI Pilot 源码根目录运行 `powershell.exe -File .\scripts\install.ps1` 安装登录任务。宿主内置的 .NET 6 已结束支持。
 2. 解压本插件，在 PowerShell 将下面示例中的配置名和目录替换成自己的。保留解压目录，在插件管理中启用该包。

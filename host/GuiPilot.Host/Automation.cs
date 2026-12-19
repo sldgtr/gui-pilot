@@ -186,18 +186,18 @@ internal sealed class Automation
         return new { element = target.Info, target.Info.Name, value, text, textSelection, toggle, selected, selection };
     }
 
-    internal static string? Invoke(Target target, CancellationToken token)
+    internal static string? Invoke(Target target, CancellationToken token, Action<Action> send)
     {
         var node = target.Node;
         token.ThrowIfCancellationRequested();
-        if (Get<InvokePattern>(node, InvokePattern.Pattern) is { } invoke) { invoke.Invoke(); return "uia_invoke"; }
-        if (Get<TogglePattern>(node, TogglePattern.Pattern) is { } toggle) { toggle.Toggle(); return "uia_toggle"; }
+        if (Get<InvokePattern>(node, InvokePattern.Pattern) is { } invoke) { send(invoke.Invoke); return "uia_invoke"; }
+        if (Get<TogglePattern>(node, TogglePattern.Pattern) is { } toggle) { send(toggle.Toggle); return "uia_toggle"; }
         if (Get<SelectionItemPattern>(node, SelectionItemPattern.Pattern) is { } select)
-        { select.Select(); return "uia_selection"; }
+        { send(select.Select); return "uia_selection"; }
         if (Get<ExpandCollapsePattern>(node, ExpandCollapsePattern.Pattern) is { } expand)
         {
-            if (expand.Current.ExpandCollapseState == ExpandCollapseState.Expanded) expand.Collapse();
-            else expand.Expand();
+            if (expand.Current.ExpandCollapseState == ExpandCollapseState.Expanded) send(expand.Collapse);
+            else send(expand.Expand);
             return "uia_expand_collapse";
         }
         return null;
@@ -206,7 +206,7 @@ internal sealed class Automation
     [DllImport("oleacc")] private static extern int AccessibleObjectFromWindow(IntPtr hwnd, uint objectId,
         ref Guid iid, [MarshalAs(UnmanagedType.Interface)] out IAccessible accessible);
 
-    internal static bool LegacyInvoke(IntPtr hwnd, Point screen, string name)
+    internal static bool LegacyInvoke(IntPtr hwnd, Point screen, string name, Action<Action> send)
     {
         var iid = typeof(IAccessible).GUID;
         try
@@ -217,7 +217,7 @@ internal sealed class Automation
             if (hit is IAccessible child) { access = child; hit = 0; }
             if (hit is not int id || id < 0 || !string.Equals(access.get_accName(id), name, StringComparison.OrdinalIgnoreCase) ||
                 string.IsNullOrWhiteSpace(access.get_accDefaultAction(id))) return false;
-            access.accDoDefaultAction(id);
+            send(() => access.accDoDefaultAction(id));
             return true;
         }
         catch (Exception ex) when (ex is COMException or InvalidCastException or ArgumentException) { return false; }

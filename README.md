@@ -73,9 +73,21 @@ Use `target.hwnd` with `gui_snapshot`, then pass a fresh `ref` to `gui_click` or
 
 用 `target.hwnd` 指定窗口，调用 `gui_snapshot` 后把最新的 `ref` 传给 `gui_click` 或 `gui_read`。坐标默认是窗口内的物理像素，操作后重新截图核实。`gui_window` 的 `minimize` 请求非激活最小化，`close` 发送 `WM_CLOSE`，可能弹出保存提示。两者均为异步请求，请用 `gui_windows` 确认结果。
 
-`mode: "auto"` is the default. Explicit `mode: "input"` or window action `focus` can interrupt the user and shows a glowing breathing border on the active display plus a draggable top control pill (excluded from screen capture via `WDA_EXCLUDEFROMCAPTURE`); silent background actions never show the border. Moving the mouse or pressing a key during takeover yields control automatically for a cooldown (`policy.userYieldCooldownMs`, default `5000` ms, returning `user_yielding`). Double-press **Esc** during foreground takeover or click **Stop** on the pill to pause immediately; pause or resume anytime via **Ctrl+Alt+Esc** or the tray menu. `allowForeground: false` vetoes `input` and `focus`. Set `GUI_PILOT_CALLER` (or send `X-GuiPilot-Caller`) to show the caller badge on the pill and in audit logs. To customize or disable foreground input / overlay on the main desktop, merge into `%LOCALAPPDATA%\GuiPilot\config.json` and restart the host.
+### Foreground control · 前台接管
 
-默认使用 `auto`。显式选择 `input` 或 `focus` 会触发前台接管：在目标显示器四周亮起发光呼吸边框，并在顶部弹出可拖动控制胶囊（均已排除在截屏与 OCR 之外）；后台静默操作不亮边框。接管期间你一动鼠标或按键即自动让权进入冷却（`policy.userYieldCooldownMs`，默认 `5000` ms，冷却期返回 `user_yielding`）。前台接管时**连按两下 Esc** 或点击胶囊 **「停止接管」** 按钮可立刻暂停，平时也可用 **Ctrl+Alt+Esc** 或托盘菜单暂停/恢复。单次调用传 `allowForeground: false` 可拒绝 `input` 和 `focus`；设置环境变量 `GUI_PILOT_CALLER`（或请求头 `X-GuiPilot-Caller`）可在胶囊和审计日志中标明调用来源。可在上述配置文件中自定义策略并重启宿主：
+On the main desktop, `mode: "auto"` uses background actions. For `mode: "input"` and `gui_window` with `action: "focus"`, GUI Pilot checks the on-screen warning and cancel button, then counts down for at least two seconds. A known caller can continue on the same window during a 28-second lease. Missing caller labels, a different window or an expired lease require another countdown. Caller labels are self-reported. Set `GUI_PILOT_CALLER` or send `X-GuiPilot-Caller` to identify the client.
+
+Move the mouse or press a key to interrupt. The default cooldown is five seconds. Double-tap **Esc** during takeover or use the stop button to pause. **Ctrl+Alt+Esc** toggles pause. Clients can end a lease with `gui_release`. Turning off `showOverlay` blocks main-desktop takeover. A request with `allowForeground: false` cannot explicitly take focus or inject physical input.
+
+GUI Pilot watches background control actions for unexpected activation and pointer movement. Detection is best effort. Windows can deny focus restoration, and an application may already have processed an action. Inspect the result before retrying, especially after `outcome_unknown`. Avoid simultaneous desktop automation tools.
+
+默认的 `auto` 走后台。主桌面上，`input` 模式或 `gui_window` 的 `focus` 操作开始前会检查提示条和取消按钮，至少倒数两秒。已标明来源的调用者在同一窗口连续操作时，最后一次操作结束后 28 秒内可沿用接管状态。换窗口、来源不明或超时会重新预告。来源由客户端通过 `GUI_PILOT_CALLER` 或请求头 `X-GuiPilot-Caller` 自报。
+
+移动鼠标或按键可打断接管，默认冷却 5 秒。接管时连按两次 **Esc** 或点停止按钮可暂停，**Ctrl+Alt+Esc** 暂停或恢复。`gui_release` 主动结束接管。关闭提示后，主桌面不允许前台接管。单次调用传 `allowForeground: false` 可禁止主动聚焦和物理输入。
+
+后台控件操作会监测异常激活和指针移动。短暂变化可能漏检，Windows 也可能拒绝恢复原窗口。操作有可能已经生效，遇到 `outcome_unknown` 等错误时先检查结果，不要直接重试。
+
+Merge these settings into `%LOCALAPPDATA%\GuiPilot\config.json` and restart the host. 将以下设置合并到该配置文件后重启宿主。
 
 ```json
 { "showOverlay": true, "policy": { "allowForegroundInput": true, "userYieldCooldownMs": 5000 } }

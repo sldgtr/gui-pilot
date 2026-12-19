@@ -39,6 +39,7 @@ const oldProperties = { ...address, ...selection, ...where, ...scan, ...mouse, p
   keys: string, query: string, includeImage: boolean, allowForeground: boolean, doubleClick: boolean,
   coordinateSpace: string, hwnd: { oneOf: [integer, string] } };
 export const tools = [
+  define('gui_release', '立即结束前台接管，保留暂停和让权冷却。', shared),
   define('gui_status', '检查宿主、暂停状态、屏幕 DPI、OCR 语言和 L4 工位。', shared),
   define('gui_windows', '列窗口与引用，可按窗口或文本过滤。', { ...shared, query: string }),
   define('gui_snapshot', '后台生成 SoM 标注截图和目标窗口的元素 ref。', { ...shared, ...screenshot, ...scan }),

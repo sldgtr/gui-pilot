@@ -36,7 +36,8 @@ test('Cordis registers every canonical tool once with strict schemas', () => {
   assert.equal(name,'dsh-gui-pilot');
   assert.deepEqual(inject,['tools']);
   const map = registry();
-  assert.equal(map.size,22);
+  assert.equal(map.size,23);
+  assert.ok(map.has('gui_release'));
   assert.deepEqual([...map.keys()],tools.map(t=>t.name).filter(n=>/^(gui|cdp|workstation)_/.test(n)));
   assert.deepEqual(map.get('gui_type').parameters.required,['text']);
   assert.deepEqual(map.get('gui_windows').output.render({}, {windows:[]}),[{type:'text',text:'{"windows":[]}'}]);

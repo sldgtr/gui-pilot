@@ -33,15 +33,48 @@ internal sealed class Pilot
     internal long YieldUntilTick => Input.YieldUntilTick;
     internal int YieldRemainingMs => Input.Remaining(Environment.TickCount64);
     internal bool ForegroundActive => !Paused && Input.Active;
+    internal volatile bool Healthy;
+    internal string State => Paused ? "paused" : !Healthy ? "unavailable" : YieldRemainingMs > 0 ? "yielding" :
+        ForegroundActive ? "foreground" : Busy ? "background" : "idle";
+    internal object Release()
+    {
+        Input.Release();
+        StateChanged?.Invoke();
+        return new { state = State, released = true };
+    }
+    internal void Watch(bool healthy)
+    {
+        Healthy = healthy;
+        if (!healthy && Input.Active) Release();
+        if (Input.Expire(Environment.TickCount64)) StateChanged?.Invoke();
+    }
     internal bool RecentlyForeground => Environment.TickCount64 - Interlocked.Read(ref lastForeground) <= 3000;
 
-    internal void UserInput(long now)
+    private long inputSequence, switchSequence, backgroundBlockedUntil;
+    internal long UserInputSequence => Interlocked.Read(ref inputSequence);
+    internal long UserSwitchSequence => Interlocked.Read(ref switchSequence);
+
+    internal void BackgroundAlert(IntPtr hwnd, string reason)
     {
-        if (Input.UserInput(now)) StateChanged?.Invoke();
+        var now = Environment.TickCount64;
+        Interlocked.Exchange(ref backgroundBlockedUntil, now + Math.Max(3000, settings.Policy.UserYieldCooldownMs));
+        Input.Cooldown(now);
+        StateChanged?.Invoke();
+        ActionStarted?.Invoke(new Notice(hwnd, reason, "guard", ActiveCaller, false, "focus_alert"));
     }
 
+    internal void UserInput(long now, bool switching = true)
+    {
+        if (switching) Interlocked.Increment(ref switchSequence);
+        Interlocked.Increment(ref inputSequence);
+        if (Input.UserInput(now)) { Interlocked.Exchange(ref lastForeground, now); StateChanged?.Invoke(); }
+    }
+
+    internal bool OverlayEnabled => settings.Policy.Overlay;
+    internal bool PreviewBlocked => Paused || YieldRemainingMs > 0 || ForegroundActive || Input.Capturing;
     internal void Preview(string state, string? caller)
     {
+        if (state != "hide" && ForegroundActive) throw new PilotException("preview_blocked_by_state");
         if (!settings.TestHooks || state is not ("foreground" or "background" or "yielding" or "paused" or "hide"))
             throw new PilotException("invalid_preview");
         ActionStarted?.Invoke(new Notice(Native.GetForegroundWindow(), "预览", "gui_click",
@@ -64,7 +97,7 @@ internal sealed class Pilot
         {
             if (Paused == value) return;
             Interlocked.Exchange(ref paused, value ? 1 : 0);
-            if (value) toCancel = pauseSignal;
+            if (value) { Input.End(); toCancel = pauseSignal; }
             else
             {
                 pauseSignal = new CancellationTokenSource();
@@ -82,6 +115,10 @@ internal sealed class Pilot
 
     internal async Task<object> Call(string tool, JsonNode args, CancellationToken abort, string? caller = null)
     {
+        if (tool == "gui_release") return Release();
+        var foregroundRequest = Takeover.IsForeground(tool, args);
+        var ticket = foregroundRequest ? Input.Ticket() : default;
+        int sent = 0;
         caller = Takeover.Caller(caller);
         var mutation = Mutations.Contains(tool);
         var clock = Stopwatch.StartNew();
@@ -91,7 +128,7 @@ internal sealed class Pilot
         var timeout = Math.Clamp(args.Num("timeoutMs", tool == "gui_wait" ? 10000 : settings.Policy.Timeout), 100, 60000);
         CancellationToken suspension;
         lock (pauseLock) suspension = mutation ? pauseSignal.Token : CancellationToken.None;
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(abort, suspension);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(abort, suspension, ticket.Signal);
         deadline.CancelAfter(timeout);
         var token = deadline.Token;
         var locked = false;
@@ -105,6 +142,8 @@ internal sealed class Pilot
                 await actionQueue.WaitAsync(token);
                 locked = true;
                 Guard();
+                if (Environment.TickCount64 < Interlocked.Read(ref backgroundBlockedUntil))
+                    throw new PilotException("background_cooldown");
             }
             await workers.WaitAsync(token);
             var done = new TaskCompletionSource<object>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -120,13 +159,23 @@ internal sealed class Pilot
                         Interlocked.Increment(ref active);
                         StateChanged?.Invoke();
                     }
-                    try { done.TrySetResult(Execute(tool, args, value => target = value, token)); }
+                    try
+                    {
+                        using var release = foregroundRequest ? token.Register(Input.End) : default;
+                        done.TrySetResult(Execute(tool, args, value => target = value, token,
+                            ticket.Generation, () => Interlocked.Exchange(ref sent, 1)));
+                    }
+                    catch
+                    {
+                        if (foregroundRequest) Input.End();
+                        throw;
+                    }
                     finally
                     {
                         if (mutation)
                         {
-                            var wasForeground = Input.Active || Input.Interrupted;
-                            Input.End();
+                            var wasForeground = Input.Executing;
+                            if (wasForeground) Input.Finish(Environment.TickCount64, 28000);
                             if (wasForeground) Interlocked.Exchange(ref lastForeground, Environment.TickCount64);
                             Interlocked.Decrement(ref active);
                             Volatile.Write(ref activeCaller, null);
@@ -151,6 +200,8 @@ internal sealed class Pilot
         }
         catch (OperationCanceledException)
         {
+            if (Volatile.Read(ref sent) != 0) throw new PilotException(result = "outcome_unknown");
+            if (ticket.Signal.IsCancellationRequested) throw new PilotException(result = "released");
             result = suspension.IsCancellationRequested ? "paused_by_user" : abort.IsCancellationRequested ? "cancelled" : "timeout";
             if (result == "paused_by_user") throw new PilotException(result, "用户已暂停 GUI Pilot");
             throw new PilotException(result, "GUI 操作等待超时或调用已取消");
@@ -160,11 +211,11 @@ internal sealed class Pilot
         finally
         {
             if (locked) actionQueue.Release();
-            if (mutation) Audit(tool, target?.ProcessName ?? args.Str("executable"), target?.Title, method, result, clock.ElapsedMilliseconds, caller);
+            if (mutation) Audit(tool, target?.ProcessName ?? args.Str("executable"), target?.Title, method, result, clock.ElapsedMilliseconds, caller, foregroundRequest, target?.Hwnd);
         }
     }
 
-    private object Execute(string tool, JsonNode args, Action<WindowInfo> audited, CancellationToken token)
+    private object Execute(string tool, JsonNode args, Action<WindowInfo> audited, CancellationToken token, long generation, Action onSent)
     {
         WindowInfo Target()
         {
@@ -180,11 +231,11 @@ internal sealed class Pilot
                 var remaining = YieldRemainingMs;
                 return new
                 {
-                    online = true, version = "1.0.0", mode = settings.Sandbox ? "sandbox" : "local",
+                    online = true, version = "1.2.0", takeoverWarningMs = 2000, backgroundGuard = true, state = State, mode = settings.Sandbox ? "sandbox" : "local",
                     paused = Paused, busy = Busy, pid = Environment.ProcessId, sessionId = Process.GetCurrentProcess().SessionId,
                     hasConsole = Native.GetConsoleWindow() != IntPtr.Zero, displays = Windows.Displays(), ocrLanguages = Capture.Languages(),
                     overlayEnabled = settings.Policy.Overlay, foregroundActive = ForegroundActive,
-                    yielding = remaining > 0, yieldRemainingMs = remaining, activeCaller = ActiveCaller,
+                    yielding = remaining > 0, yieldRemainingMs = remaining, activeCaller = ForegroundActive ? Input.Owner : ActiveCaller,
                     testHooks = settings.TestHooks, windowCount = windows.List().Count
                 };
             case "gui_windows":
@@ -256,13 +307,36 @@ internal sealed class Pilot
                 {
                     token.ThrowIfCancellationRequested();
                     Guard();
-                    try { if (foreground) Input.Begin(Environment.TickCount64, settings.Sandbox ? null : Native.IdleMs()); }
-                    finally
+                    windows.Check(window);
+                    if (!foreground)
                     {
-                        if (foreground && Input.Active) Interlocked.Exchange(ref lastForeground, Environment.TickCount64);
-                        ActionStarted?.Invoke(new Notice(window.Handle, window.Title, tool, ActiveCaller, foreground && Input.Active));
+                        ActionStarted?.Invoke(new Notice(window.Handle, window.Title, tool, ActiveCaller, false));
+                        return;
                     }
-                });
+                    if (!settings.Policy.Foreground) throw new PilotException("foreground_not_allowed");
+                    var notify = ActionStarted;
+                    if (!Healthy || (!settings.Sandbox && (!OverlayEnabled || notify == null)))
+                        throw new PilotException("unavailable", "接管提示未就绪，禁止前台操作");
+                    var warn = Input.StartAction(Environment.TickCount64, settings.Sandbox ? null : Native.IdleMs(),
+                        ActiveCaller, generation, window.Handle, window.Pid);
+                    try
+                    {
+                        Interlocked.Exchange(ref lastForeground, Environment.TickCount64);
+                        notify?.Invoke(new Notice(window.Handle, window.Title, tool, ActiveCaller, true,
+                            Warn: warn && !settings.Sandbox, Cancellation: token));
+                        token.ThrowIfCancellationRequested();
+                        Guard();
+                        if (!Healthy || (!settings.Sandbox && !OverlayEnabled)) throw new PilotException("unavailable");
+                        if (!Input.Active) throw Input.Rejection(Environment.TickCount64);
+                        windows.Check(window);
+                    }
+                    catch
+                    {
+                        Input.End();
+                        StateChanged?.Invoke();
+                        throw;
+                    }
+                }, onSent);
             }
             case "exec":
                 if (!settings.Sandbox) throw new PilotException("sandbox_only");
@@ -366,7 +440,7 @@ internal sealed class Pilot
         return value.ToString();
     }
 
-    internal void Audit(string tool, string? process, string? title, string? method, string result, long elapsedMs, string? caller = null)
+    internal void Audit(string tool, string? process, string? title, string? method, string result, long elapsedMs, string? caller = null, bool? foregroundRequested = null, long? hwnd = null)
     {
         try
         {
@@ -374,7 +448,7 @@ internal sealed class Pilot
             {
                 Directory.CreateDirectory(settings.Logs);
                 var time = DateTimeOffset.UtcNow;
-                var line = JsonSerializer.Serialize(new { time, tool, process, title, method, result, elapsedMs, caller = Takeover.Caller(caller) }, Json.Options);
+                var line = JsonSerializer.Serialize(new { time, tool, process, title, method, result, elapsedMs, foregroundRequested, hwnd, caller = Takeover.Caller(caller) }, Json.Options);
                 File.AppendAllText(Path.Combine(settings.Logs, $"audit-{time:yyyyMMdd}.jsonl"), line + Environment.NewLine);
             }
         }

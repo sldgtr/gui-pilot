@@ -154,15 +154,27 @@ internal static class Native
         return GetGUIThreadInfo(thread, ref info) && IsChild(hwnd, info.Focus) ? info.Focus : hwnd;
     }
 
-    internal static bool FocusWindow(IntPtr hwnd)
+    internal static bool FocusWindow(IntPtr hwnd, CancellationToken token = default, Func<bool>? cancelled = null)
     {
-        if (GetForegroundWindow() == hwnd || SetForegroundWindow(hwnd)) return true;
+        void Guard()
+        {
+            token.ThrowIfCancellationRequested();
+            if (cancelled?.Invoke() == true) throw new OperationCanceledException(token);
+        }
+        Guard();
+        if (GetForegroundWindow() == hwnd) return true;
+        Guard();
+        if (SetForegroundWindow(hwnd)) return true;
+        Guard();
         var current = GetCurrentThreadId();
         var active = GetWindowThreadProcessId(GetForegroundWindow(), out _);
+        Guard();
         var attached = active != 0 && active != current && AttachThreadInput(current, active, true);
         try
         {
+            Guard();
             BringWindowToTop(hwnd);
+            Guard();
             SetForegroundWindow(hwnd);
             return GetForegroundWindow() == hwnd;
         }

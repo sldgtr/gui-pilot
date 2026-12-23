@@ -21,14 +21,14 @@ node bin/gui-pilot.mjs --help
 Use a signed-in Windows x64 desktop (Windows 10 build 19041 or later) and Node.js 20+. The host bundles .NET 8. Preview the download and client configuration first.
 
 ```powershell
-npx @sldgtr/gui-pilot
+node bin/gui-pilot.mjs
 ```
 
-This previews all clients. GUI Pilot writes nothing until you pass `--apply`. To install for Codex, run the following as your regular desktop user.
+Run these commands from the repository checkout. This previews all clients. GUI Pilot writes nothing until you pass `--apply`. To install for Codex, run the following as your regular desktop user.
 
 ```powershell
-npx @sldgtr/gui-pilot setup --harness codex --skill --download-host --apply
-npx @sldgtr/gui-pilot doctor
+node bin/gui-pilot.mjs setup --harness codex --skill --download-host --apply
+node bin/gui-pilot.mjs doctor
 ```
 
 Restart the client and ask it to call `gui_status`, then `gui_windows`. Doctor checks the OS, local executable, authenticated health and configuration entries without starting the host. A configured entry alone cannot confirm a client connection.
@@ -46,12 +46,12 @@ Use one `--harness` value or `all` (the default). Paths are relative to your hom
 | Gemini CLI | `gemini` | `.gemini/settings.json` |
 | OpenCode | `opencode` | `.config/opencode/opencode.json` |
 
-For DSH, `--harness dsh` prints the profile-specific command and stdio settings. Install the native [DSH adapter](./adapters/dsh/README.en.md) manually or choose its MCP route. Enable only one. Codex can also load the repository plugin in [`.codex-plugin/plugin.json`](./.codex-plugin/plugin.json) with its bundled skill and pinned [MCP command](./.mcp.json). Install the host separately for this route.
+For DSH, `--harness dsh` prints the profile-specific command and stdio settings. Install the native [DSH adapter](./adapters/dsh/README.en.md) manually or choose its MCP route. Enable only one. Codex can also load the repository plugin in [`.codex-plugin/plugin.json`](./.codex-plugin/plugin.json) with its bundled skill and local [MCP command](./.mcp.json). Run it from the plugin root and install the host separately for this route.
 
 ### What setup changes
 
 - `install-host --apply` or `setup --download-host --apply` downloads a missing `%LOCALAPPDATA%\GuiPilot\app\host\GuiPilot.Host.exe` from the matching GitHub release. A 404 falls back to the latest stable release, which may be older. The installer checks HTTPS origins and verifies SHA256SUMS.txt when available. It preserves an existing executable and registers a new host as a limited interactive logon task named `GUI Pilot Host`.
-- Setup copies the Node bridge into the program folder so clearing the npx cache is safe. Set `GUI_PILOT_HOME` to a dedicated program directory for a custom installation. Data stays under `%LOCALAPPDATA%\GuiPilot`. Review original files in `config-backups` before restoring. Complex TOML or JSON with comments may need manual editing.
+- Setup copies the Node bridge into the program folder so clearing temporary caches is safe. Set `GUI_PILOT_HOME` to a dedicated program directory for a custom installation. Data stays under `%LOCALAPPDATA%\GuiPilot`. Review original files in `config-backups` before restoring. Complex TOML or JSON with comments may need manual editing.
 - For offline setup, download the executable and adapter ZIP from [Releases](https://github.com/sldgtr/gui-pilot/releases). Keep the extracted folder and run `node scripts/setup-harness.mjs --harness codex --apply` there. From source, use a compatible .NET SDK and `powershell.exe -File .\scripts\install.ps1` to build and register the host, then configure clients. The source installer can replace an older installation.
 
 ## Target controls by reference

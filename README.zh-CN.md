@@ -21,14 +21,14 @@ node bin/gui-pilot.mjs --help
 在已登录的 Windows x64 桌面上使用，系统要求 Windows 10 内部版本 19041 或更高，Node.js 20 以上。宿主自带 .NET 8。先预览下载地址和各客户端配置。
 
 ```powershell
-npx @sldgtr/gui-pilot
+node bin/gui-pilot.mjs
 ```
 
-默认预览全部客户端，GUI Pilot 只有收到 `--apply` 才会写入。以 Codex 为例，用普通桌面用户执行以下命令。
+以下命令均在仓库目录中运行。默认预览全部客户端，GUI Pilot 只有收到 `--apply` 才会写入。以 Codex 为例，用普通桌面用户执行以下命令。
 
 ```powershell
-npx @sldgtr/gui-pilot setup --harness codex --skill --download-host --apply
-npx @sldgtr/gui-pilot doctor
+node bin/gui-pilot.mjs setup --harness codex --skill --download-host --apply
+node bin/gui-pilot.mjs doctor
 ```
 
 重启客户端，依次调用 `gui_status` 和 `gui_windows`。doctor 只读检查系统、宿主文件、鉴权健康接口和配置条目，不会启动宿主。看到配置条目后，还要通过客户端实际调用确认连接。
@@ -46,12 +46,12 @@ npx @sldgtr/gui-pilot doctor
 | Gemini CLI | `gemini` | `.gemini/settings.json` |
 | OpenCode | `opencode` | `.config/opencode/opencode.json` |
 
-选 `--harness dsh` 会打印按配置档安装的命令和 stdio 设置。请手动安装 [DSH 原生适配器](./adapters/dsh/README.md)，或选 MCP 方式接入，两者只开一条。Codex 也可通过仓库内的[插件清单](./.codex-plugin/plugin.json)加载技能和[固定版本的 MCP 命令](./.mcp.json)，这种方式需另装宿主。
+选 `--harness dsh` 会打印按配置档安装的命令和 stdio 设置。请手动安装 [DSH 原生适配器](./adapters/dsh/README.md)，或选 MCP 方式接入，两者只开一条。Codex 也可通过仓库内的[插件清单](./.codex-plugin/plugin.json)加载技能和[本地 MCP 命令](./.mcp.json)，从插件根目录运行，这种方式需另装宿主。
 
 ## 安装和回退
 
 - `install-host --apply` 或 `setup --download-host --apply` 会在 `%LOCALAPPDATA%\GuiPilot\app\host\GuiPilot.Host.exe` 缺失时从对应的 GitHub Release 下载。仅遇到 404 时回退到最新稳定版，版本可能较旧。安装器限制 HTTPS 来源，有 SHA256SUMS.txt 就校验，已有 EXE 保持原样。新宿主以当前用户普通权限注册交互式登录任务 `GUI Pilot Host`。
-- 接入时将 Node 桥接程序复制到应用目录，清理 npx 缓存不影响运行。用 `GUI_PILOT_HOME` 自定义专用程序目录，用户数据仍在 `%LOCALAPPDATA%\GuiPilot`。覆盖前的文件保存在 `config-backups`，回退时按需恢复。复杂 TOML 或带注释的 JSON 可能需要手动合并。
+- 接入时将 Node 桥接程序复制到应用目录，清理临时缓存不影响运行。用 `GUI_PILOT_HOME` 自定义专用程序目录，用户数据仍在 `%LOCALAPPDATA%\GuiPilot`。覆盖前的文件保存在 `config-backups`，回退时按需恢复。复杂 TOML 或带注释的 JSON 可能需要手动合并。
 - 离线安装可从 [Releases](https://github.com/sldgtr/gui-pilot/releases) 获取 EXE 和适配器 ZIP。保留解压目录，在其中运行 `node scripts/setup-harness.mjs --harness codex --apply`。从源码安装需要兼容的 .NET SDK，用 `powershell.exe -File .\scripts\install.ps1` 编译并注册宿主，再配置客户端。源码安装脚本可能替换旧版。
 
 ## 用控件编号操作

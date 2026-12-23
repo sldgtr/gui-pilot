@@ -1,10 +1,20 @@
 # GUI Pilot
 
+[![CI](https://github.com/sldgtr/gui-pilot/actions/workflows/ci-release.yml/badge.svg)](https://github.com/sldgtr/gui-pilot/actions/workflows/ci-release.yml)
+
 [简体中文](./README.zh-CN.md) · [Security](./SECURITY.md) · [Releases](https://github.com/sldgtr/gui-pilot/releases)
 
 **Background Windows computer-use without hijacking your cursor.** Let an MCP client read a form, select a control or enter text while you work in another window. GUI Pilot starts with Windows UI Automation and window messages. Some apps ignore background input. A window capture can restore a minimized window.
 
 ![GUI Pilot off-focus Set-of-Mark UIA demo](./assets/demo.gif)
+
+## Run from source with Node.js 20+ (no npm install required)
+
+~~~sh
+git clone --depth 1 https://github.com/sldgtr/gui-pilot.git
+cd gui-pilot
+node bin/gui-pilot.mjs --help
+~~~
 
 ## Quick start
 

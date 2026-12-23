@@ -1,10 +1,20 @@
 # GUI Pilot
 
+[![CI](https://github.com/sldgtr/gui-pilot/actions/workflows/ci-release.yml/badge.svg)](https://github.com/sldgtr/gui-pilot/actions/workflows/ci-release.yml)
+
 [English](./README.md) · [安全说明](./SECURITY.md) · [Releases](https://github.com/sldgtr/gui-pilot/releases)
 
 **让 Agent 在后台操作 Windows 应用，把鼠标留给你。** 你可以继续在当前窗口写东西，让 Agent 去另一个窗口读表单、选控件或填文字。默认通过 Windows UI 自动化和窗口消息操作。部分程序不响应后台消息，截图也可能让最小化窗口恢复显示。
 
 ![GUI Pilot 后台 UIA 标注与操作实录](./assets/demo.gif)
+
+## 从源码试用（Node.js 20 以上，无需安装依赖）
+
+~~~sh
+git clone --depth 1 https://github.com/sldgtr/gui-pilot.git
+cd gui-pilot
+node bin/gui-pilot.mjs --help
+~~~
 
 ## 快速开始
 

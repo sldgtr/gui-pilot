@@ -64,11 +64,11 @@ export async function sandboxEndpoint(settings) {
   const override = settings.workstation?.remoteEndpoints?.sandbox;
   if (override) {
     if (!override.url || typeof override.tokenFile !== 'string' || !isAbsolute(override.tokenFile))
-      throw new PilotError('invalid_remote_endpoint', 'sandbox 工位需要 url 和绝对 tokenFile 路径');
+      throw new PilotError('invalid_remote_endpoint', 'Sandbox requires a URL and an absolute tokenFile path.');
     return { ...override, sharePath: override.sharePath, guestSharePath: override.guestSharePath };
   }
   const state = await json(announcement);
-  if (!state) throw new PilotError('workstation_offline', '工位未启动');
+  if (!state) throw new PilotError('workstation_offline', 'Workstation is offline.');
   return { url: state.url, tokenFile, sharePath: share, guestSharePath: 'C:\\Share' };
 }
 
@@ -101,7 +101,7 @@ export async function workstationStatus(settings) {
   return {
     status: installed ? (remote ? 'running' : 'stopped') : 'not_installed',
     installed, featureState, available: installed, remoteOnline: remote, override: !!settings.workstation?.remoteEndpoints?.sandbox,
-    hint: installed ? undefined : '请用户以管理员运行 scripts\\Enable-Workstation.ps1，并按系统提示重启。'
+    hint: installed ? undefined : 'Enable Windows Sandbox as administrator and reboot if prompted.'
   };
 }
 
@@ -135,7 +135,7 @@ export function startWorkstation(settings, endpoint, args) {
 
     await mkdir(share, { recursive: true });
     const prior = await json(ownership);
-    if (await verifiedProcess(prior)) throw new PilotError('workstation_busy', '上次启动的工位仍在运行');
+    if (await verifiedProcess(prior)) throw new PilotError('workstation_busy', 'Previous workstation still running.');
     const mappings = args.mappings ?? [];
     for (const mapping of mappings) {
       if (typeof mapping.host !== 'string' || !await exists(mapping.host))
@@ -167,7 +167,7 @@ export function startWorkstation(settings, endpoint, args) {
         }
         await delay(600);
       }
-      throw new PilotError('workstation_timeout', '120 秒内未收到工位 endpoint');
+      throw new PilotError('workstation_timeout', 'No workstation endpoint within 120 seconds.');
     } catch (error) {
       if (await verifiedProcess(record).catch(() => false)) child.kill();
       throw error;
@@ -177,7 +177,7 @@ export function startWorkstation(settings, endpoint, args) {
 
 export function stopWorkstation(settings, endpoint) {
   return serialize(async () => {
-    if (settings.workstation?.remoteEndpoints?.sandbox) throw new PilotError('external_workstation', '外部端点由其所有者管理');
+    if (settings.workstation?.remoteEndpoints?.sandbox) throw new PilotError('external_workstation', 'External endpoints are managed by their owner.');
     const record = await json(ownership);
     await hostRequest(endpoint, '/guard', {});
     if (await verifiedProcess(record)) {

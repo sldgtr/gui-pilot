@@ -1,4 +1,5 @@
-**/bin/
+host/**/bin/
+/build/
 **/obj/
 .artifacts/
 TestResults/

@@ -1,0 +1,53 @@
+{
+  "name": "@sldgtr/gui-pilot",
+  "version": "1.3.0",
+  "description": "Background Windows desktop automation for MCP clients",
+  "license": "MIT",
+  "type": "module",
+  "mcpName": "io.github.sldgtr/gui-pilot",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "windows",
+    "ui-automation",
+    "computer-use",
+    "codex",
+    "claude-code",
+    "cursor"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sldgtr/gui-pilot.git"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "bin": {
+    "gui-pilot": "./bin/gui-pilot.mjs",
+    "gui-pilot-mcp": "./mcp/server.mjs"
+  },
+  "files": [
+    "bin/gui-pilot.mjs",
+    "mcp/**/*.mjs",
+    "scripts/setup-harness.mjs",
+    "scripts/download-host.mjs",
+    "scripts/Register-Host.ps1",
+    "skills/gui-pilot/SKILL.md",
+    "assets/demo.gif",
+    ".codex-plugin/plugin.json",
+    ".mcp.json",
+    "server.json",
+    "SECURITY.md",
+    "THIRD_PARTY_NOTICES.md",
+    "README.zh-CN.md",
+    "docs/DESIGN.md",
+    "adapters/dsh/README.md",
+    "adapters/dsh/README.en.md"
+  ],
+  "scripts": {
+    "test": "node --test \"scripts/*.test.mjs\" \"adapters/dsh/tests/*.test.mjs\""
+  }
+}

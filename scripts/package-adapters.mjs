@@ -26,8 +26,8 @@ for (const [client, entries] of Object.entries(files)) {
   try {
     for (const f of entries) copy('adapters/' + client + '/' + f, f);
     if (client !== 'dsh') {
-      for (const f of ['LICENSE','README.md','scripts/setup-harness.mjs','scripts/setup-harness.ps1',
-        'scripts/Register-Host.ps1','skill/gui-pilot/SKILL.md','mcp/server.mjs',...lib.map(x=>'mcp/'+x)]) copy(f);
+      for (const f of ['LICENSE','README.md','README.zh-CN.md','SECURITY.md','THIRD_PARTY_NOTICES.md','scripts/setup-harness.mjs','scripts/setup-harness.ps1',
+        'scripts/Register-Host.ps1','scripts/download-host.mjs','skill/gui-pilot/SKILL.md','mcp/server.mjs',...lib.map(x=>'mcp/'+x)]) copy(f);
     }
     rmSync(folder, {recursive:true,force:true});
     renameSync(stage,folder);

@@ -77,7 +77,7 @@ internal sealed class Pilot
         if (state != "hide" && ForegroundActive) throw new PilotException("preview_blocked_by_state");
         if (!settings.TestHooks || state is not ("foreground" or "background" or "yielding" or "paused" or "hide"))
             throw new PilotException("invalid_preview");
-        ActionStarted?.Invoke(new Notice(Native.GetForegroundWindow(), "预览", "gui_click",
+        ActionStarted?.Invoke(new Notice(Native.GetForegroundWindow(), "Preview", "gui_click",
             Takeover.Caller(caller), state == "foreground", state));
     }
 
@@ -110,7 +110,7 @@ internal sealed class Pilot
 
     internal void Guard()
     {
-        if (Paused) throw new PilotException("paused_by_user", "用户已暂停 GUI Pilot");
+        if (Paused) throw new PilotException("paused_by_user", "GUI Pilot is paused by the user.");
     }
 
     internal async Task<object> Call(string tool, JsonNode args, CancellationToken abort, string? caller = null)
@@ -203,8 +203,8 @@ internal sealed class Pilot
             if (Volatile.Read(ref sent) != 0) throw new PilotException(result = "outcome_unknown");
             if (ticket.Signal.IsCancellationRequested) throw new PilotException(result = "released");
             result = suspension.IsCancellationRequested ? "paused_by_user" : abort.IsCancellationRequested ? "cancelled" : "timeout";
-            if (result == "paused_by_user") throw new PilotException(result, "用户已暂停 GUI Pilot");
-            throw new PilotException(result, "GUI 操作等待超时或调用已取消");
+            if (result == "paused_by_user") throw new PilotException(result, "GUI Pilot is paused by the user.");
+            throw new PilotException(result, "GUI operation timed out or was cancelled.");
         }
         catch (PilotException ex) { result = ex.Code; throw; }
         catch { result = "host_error"; throw; }
@@ -231,7 +231,7 @@ internal sealed class Pilot
                 var remaining = YieldRemainingMs;
                 return new
                 {
-                    online = true, version = "1.2.0", takeoverWarningMs = 2000, backgroundGuard = true, state = State, mode = settings.Sandbox ? "sandbox" : "local",
+                    online = true, version = "1.3.0", takeoverWarningMs = 2000, backgroundGuard = true, state = State, mode = settings.Sandbox ? "sandbox" : "local",
                     paused = Paused, busy = Busy, pid = Environment.ProcessId, sessionId = Process.GetCurrentProcess().SessionId,
                     hasConsole = Native.GetConsoleWindow() != IntPtr.Zero, displays = Windows.Displays(), ocrLanguages = Capture.Languages(),
                     overlayEnabled = settings.Policy.Overlay, foregroundActive = ForegroundActive,
@@ -258,7 +258,7 @@ internal sealed class Pilot
             {
                 var window = tool == "gui_snapshot" || Windows.HasTarget(args) ? Target() : null;
                 if (window is null && windows.List().Any(item => !item.Minimized && settings.Policy.Blocked(item.ProcessName, item.Title)))
-                    throw new PilotException("blocked_capture", "屏幕上有受保护窗口，请使用明确的安全窗口目标");
+                    throw new PilotException("blocked_capture", "Protected window visible. Specify a safe target.");
                 var restored = window is not null && Windows.Restore(window, token);
                 if (restored) window = Target();
                 var elements = tool == "gui_snapshot" && window is not null ? automation.SnapshotElements(window, args, token) : null;
@@ -291,7 +291,7 @@ internal sealed class Pilot
             }
             case "gui_wait": return Wait(args, token);
             case "gui_launch":
-                ActionStarted?.Invoke(new Notice(IntPtr.Zero, Path.GetFileName(args.Str("executable")) ?? "应用", tool, ActiveCaller, false));
+                ActionStarted?.Invoke(new Notice(IntPtr.Zero, Path.GetFileName(args.Str("executable")) ?? "Application", tool, ActiveCaller, false));
                 return actions.Launch(args, token);
             case "gui_window":
             case "gui_click":
@@ -316,7 +316,7 @@ internal sealed class Pilot
                     if (!settings.Policy.Foreground) throw new PilotException("foreground_not_allowed");
                     var notify = ActionStarted;
                     if (!Healthy || (!settings.Sandbox && (!OverlayEnabled || notify == null)))
-                        throw new PilotException("unavailable", "接管提示未就绪，禁止前台操作");
+                        throw new PilotException("unavailable", "Foreground action blocked: takeover notice unavailable.");
                     var warn = Input.StartAction(Environment.TickCount64, settings.Sandbox ? null : Native.IdleMs(),
                         ActiveCaller, generation, window.Handle, window.Pid);
                     try

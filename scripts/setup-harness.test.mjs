@@ -12,7 +12,7 @@ function fixture(t) {
   const read = path => readFileSync(join(dir,path),'utf8');
   const run = (...args) => spawnSync(process.execPath,
     [fileURLToPath(new URL('setup-harness.mjs',import.meta.url)), ...args],
-    {cwd:dir, encoding:'utf8', env:{...process.env, LOCALAPPDATA:dir, USERPROFILE:dir, HOME:dir}});
+    {cwd:dir, encoding:'utf8', env:{...process.env, GUI_PILOT_HOME:join(dir,'GuiPilot','app'), LOCALAPPDATA:dir, USERPROFILE:dir, HOME:dir}});
   return {dir, read, run};
 }
 test('preview, apply all, copy skills, repeat without changes', t => {
@@ -27,9 +27,9 @@ test('preview, apply all, copy skills, repeat without changes', t => {
   }
   assert.match(read('.codex/config.toml'),/mcp_servers\.gui-pilot/);
   assert.equal(JSON.parse(read('.config/opencode/opencode.json')).mcp['gui-pilot'].type,'local');
-  for (const path of ['.claude.json','.cursor/mcp.json'])
+  for (const path of ['.claude.json','.cursor/mcp.json','.gemini/settings.json','.codeium/windsurf/mcp_config.json'])
     assert.equal(JSON.parse(read(path)).mcpServers['gui-pilot'].command,'node');
-  for (const path of ['.codex','.claude','.config/opencode'])
+  for (const path of ['.codex','.claude','.config/opencode','.gemini'])
     assert.match(read(path+'/skills/gui-pilot/SKILL.md'),/gui_status/);
 });
 test('custom config preserves neighbors and backs up original bytes', t => {

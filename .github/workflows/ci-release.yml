@@ -16,7 +16,7 @@ jobs:
           node-version: 24
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 6.0.x
+          dotnet-version: 8.0.x
       - run: dotnet test host/GuiPilot.Tests/GuiPilot.Tests.csproj
       - run: node --test scripts/*.test.mjs adapters/dsh/tests/*.test.mjs
       - run: node scripts/package-adapters.mjs
@@ -44,4 +44,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $assets = (Get-ChildItem dist-adapters/*.zip).FullName
-          gh release create "$env:GITHUB_REF_NAME" build/publish/GuiPilot.Host.exe @assets --repo "$env:GITHUB_REPOSITORY" --verify-tag --generate-notes
+          $hash = (Get-FileHash build/publish/GuiPilot.Host.exe -Algorithm SHA256).Hash
+          "$hash  GuiPilot.Host.exe" | Set-Content SHA256SUMS.txt -Encoding ascii
+          gh release create "$env:GITHUB_REF_NAME" build/publish/GuiPilot.Host.exe SHA256SUMS.txt @assets --repo "$env:GITHUB_REPOSITORY" --verify-tag --generate-notes

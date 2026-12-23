@@ -51,9 +51,9 @@ internal sealed class Automation
         {
             if (!snapshots.TryGetValue(window.Hwnd, out var snapshot) || snapshot.Pid != window.Pid ||
                 !snapshot.IDs.TryGetValue(reference, out var runtimeId))
-                throw new PilotException("stale_ref", "请重新快照目标窗口");
+                throw new PilotException("stale_ref", "Take a fresh window snapshot.");
             return Scan(window, args, token, interactive: false).Where(entry => entry.Id.SequenceEqual(runtimeId))
-                .Select(AsTarget).FirstOrDefault() ?? throw new PilotException("stale_ref", "控件已从窗口移除");
+                .Select(AsTarget).FirstOrDefault() ?? throw new PilotException("stale_ref", "Control removed from the window.");
         }
 
         if (args["selector"] is { } selector)
@@ -167,7 +167,7 @@ internal sealed class Automation
 
     internal static void Check(Target? target)
     {
-        if (target?.Info.IsPassword == true) throw new PilotException("password_field", "目标是密码输入框");
+        if (target?.Info.IsPassword == true) throw new PilotException("password_field", "The target is a password field.");
     }
 
     internal static object Read(Target target, int maxChars)

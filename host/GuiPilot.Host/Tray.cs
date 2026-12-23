@@ -59,23 +59,23 @@ internal sealed class Tray : ApplicationContext
         this.pilot = pilot;
         this.settings = settings;
         receiver = new Receiver(() => pilot.SetPaused(!pilot.Paused));
-        pause = new ToolStripMenuItem("暂停", null, (_, _) => pilot.SetPaused(!pilot.Paused));
-        var status = new ToolStripMenuItem("工位状态", null, (_, _) => WorkstationStatus());
+        pause = new ToolStripMenuItem("Pause", null, (_, _) => pilot.SetPaused(!pilot.Paused));
+        var status = new ToolStripMenuItem("Workstation status", null, (_, _) => WorkstationStatus());
         var menu = new ContextMenuStrip();
         menu.Items.AddRange(new ToolStripItem[]
         {
-            pause, new ToolStripMenuItem("打开日志", null, (_, _) => Open(settings.Logs)),
-            new ToolStripMenuItem("打开截图目录", null, (_, _) => Open(settings.Shots)),
-            status, new ToolStripSeparator(), new ToolStripMenuItem("退出", null, (_, _) => ExitThread())
+            pause, new ToolStripMenuItem("Open logs", null, (_, _) => Open(settings.Logs)),
+            new ToolStripMenuItem("Open screenshots", null, (_, _) => Open(settings.Shots)),
+            status, new ToolStripSeparator(), new ToolStripMenuItem("Exit", null, (_, _) => ExitThread())
         });
-        notify = new NotifyIcon { Icon = inactive, Text = "GUI Pilot · 空闲", Visible = true, ContextMenuStrip = menu };
+        notify = new NotifyIcon { Icon = inactive, Text = "GUI Pilot · Idle", Visible = true, ContextMenuStrip = menu };
         overlay = new Overlay(pilot, settings.Logs);
         if (Native.GetCursorPos(out var point)) pilot.Motion.Moved(point, true, Environment.TickCount64);
         pilot.StateChanged += Refresh;
         pilot.ActionStarted += ShowOverlay;
         if (!Native.RegisterHotKey(receiver.Handle, 1, (uint)settings.Policy.HotkeyModifiers, (uint)settings.Policy.HotkeyKey) &&
             !settings.Sandbox)
-            Program.Log(settings.Logs, new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "无法注册暂停热键"));
+            Program.Log(settings.Logs, new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "Could not register pause hotkey"));
 
         keyboardHook = (code, value, data) => OnInput(code, value, data, 8, 0x10, false);
         mouseHook = (code, value, data) => OnInput(code, value, data, 12, 1, true);
@@ -83,10 +83,10 @@ internal sealed class Tray : ApplicationContext
         renewed = Environment.TickCount64;
         keyboard = Native.SetWindowsHookEx(13, keyboardHook, module, 0);
         if (keyboard == IntPtr.Zero && !settings.Sandbox)
-            Program.Log(settings.Logs, new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "无法安装键盘钩子"));
+            Program.Log(settings.Logs, new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "Could not install keyboard hook"));
         mouse = Native.SetWindowsHookEx(14, mouseHook, module, 0);
         if (mouse == IntPtr.Zero && !settings.Sandbox)
-            Program.Log(settings.Logs, new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "无法安装鼠标钩子"));
+            Program.Log(settings.Logs, new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error(), "Could not install mouse hook"));
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged += DisplaysChanged;
         Beat();
         pilot.Watch(heartbeat >= 0);
@@ -136,8 +136,8 @@ internal sealed class Tray : ApplicationContext
     private void Refresh() => receiver.Post(() =>
     {
         notify.Icon = pilot.Paused ? paused : pilot.Busy || pilot.ForegroundActive ? active : inactive;
-        notify.Text = "GUI Pilot · " + (pilot.Paused ? "已暂停" : pilot.Busy ? "执行中" : pilot.ForegroundActive ? "等待下一步" : "空闲");
-        pause.Text = pilot.Paused ? "恢复" : "暂停";
+        notify.Text = "GUI Pilot · " + (pilot.Paused ? "Paused" : pilot.Busy ? "Busy" : pilot.ForegroundActive ? "Waiting" : "Idle");
+        pause.Text = pilot.Paused ? "Resume" : "Pause";
         overlay.Refresh();
     });
 
@@ -152,7 +152,7 @@ internal sealed class Tray : ApplicationContext
                 {
                     Program.Log(settings.Logs, ex);
                     notify.ShowBalloonTip(4000, "GUI Pilot", notice.Title == "background_cursor_changed"
-                        ? "后台操作意外移动了鼠标" : "后台操作意外切换了前台窗口", ToolTipIcon.Warning);
+                        ? "Background action moved the pointer" : "Background action changed focus", ToolTipIcon.Warning);
                 }
             });
             return;
@@ -178,7 +178,7 @@ internal sealed class Tray : ApplicationContext
             pilot.Guard();
             if (pilot.Input.Interrupted) throw pilot.Input.Rejection(Environment.TickCount64);
             if (!pilot.OverlayEnabled || !pilot.Healthy || !pilot.ForegroundActive)
-                throw new PilotException("unavailable", "接管提示未就绪，已停止前台操作");
+                throw new PilotException("unavailable", "Foreground action stopped: takeover notice unavailable.");
         }
         try
         {
@@ -214,15 +214,15 @@ internal sealed class Tray : ApplicationContext
             receiver.Post(() => overlay.Refresh());
             if (ex is PilotException || notice.Cancellation.IsCancellationRequested) throw;
             Program.Log(settings.Logs, ex);
-            throw new PilotException("unavailable", "前台边框未就绪，已释放接管");
+            throw new PilotException("unavailable", "Control released: foreground border unavailable.");
         }
     }
     private static void Open(string path) => Process.Start(new ProcessStartInfo("explorer.exe", Native.Quote(path)) { UseShellExecute = true });
     private void WorkstationStatus()
     {
         var label = File.Exists(Path.Combine(Environment.SystemDirectory, "WindowsSandbox.exe"))
-            ? "Windows Sandbox 可用" : "Windows Sandbox 未安装";
-        notify.ShowBalloonTip(2500, "GUI Pilot", settings.Sandbox ? "当前宿主运行在工位模式" : label, ToolTipIcon.Info);
+            ? "Windows Sandbox available" : "Windows Sandbox not installed";
+        notify.ShowBalloonTip(2500, "GUI Pilot", settings.Sandbox ? "Host running in workstation mode" : label, ToolTipIcon.Info);
     }
 
     protected override void Dispose(bool disposing)

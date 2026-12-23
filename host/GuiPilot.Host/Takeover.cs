@@ -209,7 +209,7 @@ internal sealed class Takeover
     }
 
     internal PilotException Rejection(long now) =>
-        new("user_yielding", $"已让权给用户，剩余 {Remaining(now)} ms");
+        new("user_yielding", $"User has control. Retry in {Remaining(now)} ms.");
     internal void End() { lock (this) { interrupted |= active; active = Executing = false; Owner = null; leaseTarget = IntPtr.Zero; leasePid = 0; } }
 }
 

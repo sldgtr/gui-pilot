@@ -1,0 +1,25 @@
+name: Bug report
+description: Report a reproducible problem with GUI Pilot
+body:
+  - type: markdown
+    attributes:
+      value: Use SECURITY.md for vulnerabilities. Remove tokens, personal paths and private window contents.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Windows build, Node version, host version and client
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce with sample data
+      description: Include the target app, background or foreground mode and whether Sandbox was used.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and actual results, including sanitized error codes
+    validations:
+      required: true

@@ -1,0 +1,100 @@
+name: Codex Issue Triage (Opt-in)
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: "Issue number to triage in read-only mode"
+        required: true
+        type: number
+  issues:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codex-triage-${{ github.event.issue.number || inputs.issue_number }}
+  cancel-in-progress: false
+
+jobs:
+  triage:
+    if: >-
+      vars.CODEX_TRIAGE_ENABLED == 'true' &&
+      github.actor == github.repository_owner &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'issues' &&
+        github.event.label.name == 'codex-triage'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      final_message: ${{ steps.run_codex.outputs.final-message }}
+      issue_number: ${{ steps.load_issue.outputs.issue_number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Export untrusted issue payload to local file
+        id: load_issue
+        uses: actions/github-script@v7
+        env:
+          INPUT_ISSUE: ${{ inputs.issue_number }}
+        with:
+          script: |
+            const fs = require('node:fs');
+            const num = Number(process.env.INPUT_ISSUE || context.payload.issue?.number);
+            if (!Number.isInteger(num) || num <= 0) {
+              core.setFailed('Valid issue number is required.');
+              return;
+            }
+            const { data } = await github.rest.issues.get({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: num,
+            });
+            fs.writeFileSync('.codex-issue.json', JSON.stringify({
+              number: data.number,
+              title: data.title,
+              labels: data.labels.map((l) => (typeof l === 'string' ? l : l.name)),
+              body: (data.body || '').slice(0, 12000),
+            }, null, 2));
+            core.setOutput('issue_number', String(num));
+
+      - name: Run Codex in read-only sandbox
+        id: run_codex
+        uses: openai/codex-action@v1
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          prompt-file: .github/codex/prompts/issue-triage.md
+          permission-profile: ":read-only"
+          safety-strategy: "drop-sudo"
+          output-file: codex-triage-report.md
+
+  comment:
+    needs: triage
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Post sanitized triage report
+        uses: actions/github-script@v7
+        env:
+          ISSUE_NUMBER: ${{ needs.triage.outputs.issue_number }}
+          TRIAGE_BODY: ${{ needs.triage.outputs.final_message }}
+        with:
+          script: |
+            const raw = (process.env.TRIAGE_BODY || '').trim();
+            if (!raw) return;
+            // Neutralize @mentions to prevent indirect prompt injection from pinging arbitrary GitHub users
+            const sanitized = raw.slice(0, 6000).replace(/(^|[^a-zA-Z0-9`])@([a-zA-Z0-9-]+)/g, '$1`@$2`');
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: Number(process.env.ISSUE_NUMBER),
+              body: `### Codex Automated Triage (Read-Only Sandbox)\n\n${sanitized}`,
+            });

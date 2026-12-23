@@ -80,12 +80,12 @@ internal sealed record Settings(bool Sandbox, IPAddress Bind, int Port, string D
             var option = args[i];
             if (option == "--test-hooks") { options[option] = "true"; continue; }
             if (option is not ("--mode" or "--bind" or "--port" or "--token-file" or "--announce") || i + 1 == args.Length)
-                throw new ArgumentException("无效启动参数 " + option);
+                throw new ArgumentException("Invalid startup option: " + option);
             options[option] = args[++i];
         }
 
         var mode = options.GetValueOrDefault("--mode", "local");
-        if (mode is not ("local" or "sandbox")) throw new ArgumentException("无效宿主模式");
+        if (mode is not ("local" or "sandbox")) throw new ArgumentException("Invalid host mode");
         var sandbox = mode == "sandbox";
         var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "GuiPilot");
         var tokenFile = Path.GetFullPath(options.GetValueOrDefault("--token-file", Path.Combine(root, "token")));
@@ -94,7 +94,7 @@ internal sealed record Settings(bool Sandbox, IPAddress Bind, int Port, string D
         var bind = IPAddress.Parse(options.GetValueOrDefault("--bind", "127.0.0.1"));
         var port = int.Parse(options.GetValueOrDefault("--port", "38420"));
         if (!sandbox && (!bind.Equals(IPAddress.Loopback) || port != 38420))
-            throw new ArgumentException("主桌面只允许监听 127.0.0.1:38420");
+            throw new ArgumentException("Main desktop must listen on 127.0.0.1:38420");
         return new Settings(sandbox, bind, port, data, tokenFile, announce, options.ContainsKey("--test-hooks"),
             new Policy(Json.ParseFile(Path.Combine(root, "config.json"))));
     }
@@ -134,13 +134,13 @@ internal static class Keyboard
             if (part.Length == 1 && (part[0] is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '0' and <= '9')) return char.ToUpperInvariant(part[0]);
             if (part.StartsWith("f", StringComparison.OrdinalIgnoreCase) && int.TryParse(part[1..], out var number) &&
                 number is >= 1 and <= 24) return 0x6F + number;
-            throw new PilotException("invalid_keys", "未知按键 " + part);
+            throw new PilotException("invalid_keys", "Unknown key: " + part);
         }
 
         var keys = chord.Split('+', StringSplitOptions.TrimEntries).Select(Key).ToArray();
         if (keys.Length > 4 || keys.Distinct().Count() != keys.Length ||
             keys.SkipLast(1).Any(key => key is not (0x10 or 0x11 or 0x12)))
-            throw new PilotException("invalid_keys", "支持修饰键加一个普通按键");
+            throw new PilotException("invalid_keys", "Use modifiers with one regular key.");
         return keys;
     }
 

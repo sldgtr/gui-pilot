@@ -89,7 +89,7 @@ internal sealed class Windows
         var window = !HasTarget(args) && args.Str("space") == "screen" && args.Has("x") && args.Has("y")
             ? Describe(Native.GetAncestor(Native.WindowFromPoint(new Point(args.Num("x"), args.Num("y"))), 2), false)
             : Match(args);
-        if (window is null) throw new PilotException("window_not_found", "找不到目标窗口");
+        if (window is null) throw new PilotException("window_not_found", "Target window not found.");
         Check(window);
         return window;
     }
@@ -97,7 +97,7 @@ internal sealed class Windows
     internal void Check(WindowInfo window)
     {
         if (policy.Blocked(window.ProcessName, window.Title))
-            throw new PilotException("blocked_target", "目标触发进程或标题黑名单");
+            throw new PilotException("blocked_target", "Target blocked by process or title policy.");
     }
 
     internal static bool Restore(WindowInfo window, CancellationToken token)

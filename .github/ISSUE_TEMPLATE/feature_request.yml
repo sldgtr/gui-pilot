@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest a Windows automation workflow
+body:
+  - type: textarea
+    id: usecase
+    attributes:
+      label: What task are you trying to complete?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior and alternatives
+      description: Explain any need for focus, physical input or additional permissions.
+    validations:
+      required: true

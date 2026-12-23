@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('codex','claude','opencode','cursor','dsh','all')]
+    [ValidateSet('codex','claude','opencode','cursor','windsurf','gemini','dsh','all')]
     [string]$Harness = 'all',
     [string]$Config, [string]$InstallRoot, [switch]$Apply, [switch]$Skill
 )

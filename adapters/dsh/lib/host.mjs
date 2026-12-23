@@ -118,8 +118,8 @@ async function start() {
     }
     await delay(220);
   }
-  throw new PilotError('host_unavailable', '15 秒内未连上 GUI Pilot。宿主路径 ' + hostExe +
-    '。日志目录 ' + join(data, 'logs'));
+  throw new PilotError('host_unavailable', 'GUI Pilot unavailable after 15 seconds. Host: ' + hostExe +
+    '. Logs: ' + join(data, 'logs'));
 }
 
 export function timeoutFor(args, fallback = 10000) {

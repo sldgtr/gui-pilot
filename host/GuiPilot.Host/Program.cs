@@ -48,7 +48,7 @@ internal static class Program
                 if (!CryptographicOperations.FixedTimeEquals(hash, offered))
                 {
                     context.Response.StatusCode = 401;
-                    await context.Response.WriteAsJsonAsync(new { error = "unauthorized" });
+                    await context.Response.WriteAsJsonAsync(new { error = "unauthorized", message = "A valid Bearer token is required." });
                     return;
                 }
                 try { await next(); }
@@ -66,7 +66,8 @@ internal static class Program
                     context.Response.StatusCode = 400;
                     await context.Response.WriteAsJsonAsync(new
                     {
-                        error = ex is JsonException ? "invalid_json" : "host_error", message = ex.Message
+                        error = ex is JsonException ? "invalid_json" : "host_error",
+                        message = ex is JsonException ? "Invalid JSON request." : "Host operation failed. Check the request and local logs."
                     });
                 }
             });
@@ -149,7 +150,7 @@ internal static class Program
             writer.WriteLine(secret);
         }
         var token = File.ReadAllText(file).Trim();
-        if (token.Length < 32 || token.Any(char.IsWhiteSpace)) throw new ArgumentException("无效 token 文件");
+        if (token.Length < 32 || token.Any(char.IsWhiteSpace)) throw new ArgumentException("Invalid token file");
         return token;
     }
 

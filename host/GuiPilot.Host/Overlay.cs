@@ -68,7 +68,7 @@ internal sealed class Overlay : IDisposable
     internal void Verify(Notice expected, bool finish)
     {
         if (!ReferenceEquals(expected, notice) || warning != expected.Warn || !ForegroundVisible)
-            throw new PilotException("unavailable", "接管边框或提示已不可见");
+            throw new PilotException("unavailable", "Takeover notice or border no longer visible.");
         if (finish)
         {
             warning = false;
@@ -77,7 +77,7 @@ internal sealed class Overlay : IDisposable
         pill.UpdateLayout();
         if (!ControlsVisible || !stop.IsVisible || stop.ActualWidth < 20 || label.ActualWidth < 80 ||
             badge.ActualWidth <= 0 || (Native.GetWindowLong(Handle(pill), -20) & 0x20) != 0)
-            throw new PilotException("unavailable", "接管提示或取消按钮不可用");
+            throw new PilotException("unavailable", "Takeover notice or cancel button unavailable.");
     }
 
     internal void FocusAlert(IntPtr target, string? reason = null)
@@ -89,8 +89,8 @@ internal sealed class Overlay : IDisposable
         var width = Math.Min(area.Width, (int)(480 * scale));
         var height = Math.Min(area.Height, (int)(64 * scale));
         ((C.TextBlock)((C.Border)alert.Content).Child).Text = reason == "background_cursor_changed"
-            ? "GUI Pilot 已停止 · 检测到后台操作移动了鼠标"
-            : "GUI Pilot 已停止 · 后台窗口意外抢占焦点";
+            ? "GUI Pilot stopped: background action moved the pointer"
+            : "GUI Pilot stopped: unexpected focus change";
         alertTimer.Stop();
         Place(alert, new Rectangle(area.Left + (area.Width - width) / 2,
             Math.Max(area.Top, area.Bottom - height - 32), width, height));
@@ -128,7 +128,7 @@ internal sealed class Overlay : IDisposable
             var style = Native.GetWindowLong(hwnd, -20) | noActivate | toolWindow | topmost;
             Native.SetWindowLong(hwnd, -20, transparent ? style | passThrough : style & ~passThrough);
             if (!Native.SetWindowDisplayAffinity(hwnd, 0x11) && logs is not null)
-                Program.Log(logs, new System.ComponentModel.Win32Exception(System.Runtime.InteropServices.Marshal.GetLastWin32Error(), "无法设置叠加层截屏隔离"));
+                Program.Log(logs, new System.ComponentModel.Win32Exception(System.Runtime.InteropServices.Marshal.GetLastWin32Error(), "Could not exclude overlay from capture"));
             HwndSource.FromHwnd(hwnd).AddHook(PreventActivation);
         };
         return window;
@@ -154,7 +154,7 @@ internal sealed class Overlay : IDisposable
             BorderThickness = new W.Thickness(2), BorderBrush = Ink("#FFE19A"),
             Child = new C.TextBlock
             {
-                Text = "GUI Pilot 警告 · 后台操作意外切换了前台窗口",
+                Text = "GUI Pilot warning: unexpected focus change",
                 FontSize = 18, FontWeight = W.FontWeights.Bold, Foreground = M.Brushes.White,
                 TextAlignment = W.TextAlignment.Center, VerticalAlignment = W.VerticalAlignment.Center,
                 TextWrapping = W.TextWrapping.Wrap
@@ -186,11 +186,11 @@ internal sealed class Overlay : IDisposable
             row.Children.Add(button);
             return button;
         }
-        hide = Control("隐藏", "#44546A", () => { dismissed = true; Clear(); });
-        resume = Control("恢复", "#007969", () => { pilot.SetPaused(false); Clear(); });
-        stop = Control("停止接管", "#D6314A", () => { pilot.SetPaused(true); Refresh(); });
-        pause = Control("暂停", "#385A80", () => pilot.SetPaused(true));
-        stop.ToolTip = "连按两下 Esc";
+        hide = Control("Hide", "#44546A", () => { dismissed = true; Clear(); });
+        resume = Control("Resume", "#007969", () => { pilot.SetPaused(false); Clear(); });
+        stop = Control("Stop", "#D6314A", () => { pilot.SetPaused(true); Refresh(); });
+        pause = Control("Pause", "#385A80", () => pilot.SetPaused(true));
+        stop.ToolTip = "Press Esc twice";
         C.DockPanel.SetDock(badge, C.Dock.Right);
         row.Children.Add(badge);
         row.Children.Add(dot);
@@ -347,7 +347,7 @@ internal sealed class Overlay : IDisposable
         {
             Clear();
             if (pilot.ForegroundActive)
-                notice = new Notice(Native.GetForegroundWindow(), "前台操作", "", pilot.Input.Owner, true);
+                notice = new Notice(Native.GetForegroundWindow(), "Foreground action", "", pilot.Input.Owner, true);
             changed = true;
         }
         var now = Environment.TickCount64;
@@ -368,11 +368,11 @@ internal sealed class Overlay : IDisposable
             (now >= idleAt && (preview != null || (!notice.Foreground && !pilot.Busy))) ? "" :
             notice.Foreground ? "foreground" : "background";
         if (next == "") { Clear(); return; }
-        if (next == "yielding") label.Text = $"已让权给你 · {(remaining + 999) / 1000}s 后允许继续";
+        if (next == "yielding") label.Text = $"Your turn · retry in {(remaining + 999) / 1000}s";
         if (next != "foreground") warning = false;
         if (next == "foreground") label.Text = warning
-            ? $"{(now - warningStarted < 1000 ? 2 : 1)} 秒后接管 · 移动鼠标可取消"
-            : pilot.Input.Executing || preview != null ? "AI 接管中 · " + notice?.Title : "等待下一步";
+            ? $"Control in {(now - warningStarted < 1000 ? 2 : 1)}s · Move mouse to cancel"
+            : pilot.Input.Executing || preview != null ? "AI in control · " + notice?.Title : "Waiting";
         if (!changed && state == next) return;
         var target = notice?.Target ?? Native.GetForegroundWindow();
         var screen = Native.IsWindow(target) ? Screen.FromHandle(target) : Screen.PrimaryScreen;
@@ -388,9 +388,9 @@ internal sealed class Overlay : IDisposable
             foreach (var display in Screen.AllScreens) DrawFrame(display.Bounds);
         pause.Visibility = next == "foreground" ? W.Visibility.Visible : W.Visibility.Collapsed;
         bool paused = next == "paused", small = next == "background";
-        if (paused) label.Text = "AI 接管已暂停";
-        if (small) label.Text = $"后台操作 · {notice?.Title}";
-        badge.Text = next == "foreground" ? string.IsNullOrWhiteSpace(notice?.Caller) ? "来源未知" : $" [{notice.Caller}]" : "";
+        if (paused) label.Text = "AI control paused";
+        if (small) label.Text = $"Background · ";
+        badge.Text = next == "foreground" ? string.IsNullOrWhiteSpace(notice?.Caller) ? "Unknown caller" : $" [{notice.Caller}]" : "";
         label.FontSize = warning ? 18 : 14;
         label.Foreground = warning ? Ink("#FFDF83") : M.Brushes.White;
         label.FontWeight = warning ? W.FontWeights.Bold : W.FontWeights.Normal;
@@ -399,7 +399,7 @@ internal sealed class Overlay : IDisposable
         stop.Visibility = paused ? W.Visibility.Collapsed : W.Visibility.Visible;
         resume.Visibility = hide.Visibility = paused ? W.Visibility.Visible : W.Visibility.Collapsed;
         stop.FontSize = small ? 11 : 13;
-        ((C.TextBlock)((C.Border)stop.Content).Child).Text = warning ? "取消接管" : small ? "暂停" : "停止接管";
+        ((C.TextBlock)((C.Border)stop.Content).Child).Text = warning ? "Cancel" : small ? "Pause" : "Stop";
         if (transition) Pulse(dot, next == "foreground");
         if (changed || transition || moved || !Visible) PlacePill();
         var hwnd = Handle(pill);

@@ -51,7 +51,7 @@ internal sealed class Capture
         var preferred = new Language(language ?? "zh-Hans-CN");
         var engine = OcrEngine.TryCreateFromLanguage(preferred) ?? OcrEngine.TryCreateFromUserProfileLanguages() ??
             OcrEngine.AvailableRecognizerLanguages.Select(OcrEngine.TryCreateFromLanguage).FirstOrDefault(item => item is not null);
-        if (engine is null) throw new PilotException("ocr_language_unavailable", "Windows 没有可用的 OCR 语言");
+        if (engine is null) throw new PilotException("ocr_language_unavailable", "No Windows OCR language available.");
         var result = RecognizeAsync(engine, software).WaitAsync(token).GetAwaiter().GetResult();
 
         Rectangle Rect(global::Windows.Foundation.Rect box) => new((int)Math.Round(box.X * ratio) + offset.X,
@@ -89,7 +89,7 @@ internal sealed class Capture
                     try
                     {
                         if (!Native.PrintWindow(window.Handle, dc, 2) && !Native.PrintWindow(window.Handle, dc, 0))
-                            throw new PilotException("capture_failed", "目标没有提供后台可用画面");
+                            throw new PilotException("capture_failed", "No background image available.");
                     }
                     finally { graphics.ReleaseHdc(dc); }
                 }

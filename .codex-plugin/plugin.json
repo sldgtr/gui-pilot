@@ -1,0 +1,7 @@
+{
+  "name": "gui-pilot",
+  "version": "1.3.0",
+  "description": "Inspect and control Windows applications with GUI Pilot.",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json"
+}

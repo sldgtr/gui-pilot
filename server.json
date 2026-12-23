@@ -1,0 +1,26 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.sldgtr/gui-pilot",
+  "description": "Inspect and control Windows apps through UI Automation, OCR and guarded foreground input.",
+  "repository": {
+    "url": "https://github.com/sldgtr/gui-pilot",
+    "source": "github"
+  },
+  "version": "1.3.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@sldgtr/gui-pilot",
+      "version": "1.3.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}

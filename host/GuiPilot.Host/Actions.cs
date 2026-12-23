@@ -22,7 +22,7 @@ internal sealed class Actions
     private void Check(CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if (pilot.Paused) throw new PilotException("paused_by_user", "用户已暂停 GUI Pilot");
+        if (pilot.Paused) throw new PilotException("paused_by_user", "GUI Pilot is paused by the user.");
     }
 
     internal sealed class Trace
@@ -113,7 +113,7 @@ internal sealed class Actions
         if (mode is not ("auto" or "input")) throw new PilotException("invalid_mode");
         if (mode == "input" && (!settings.Policy.AllowsInput(settings.Sandbox, args.Flag("allowForeground")) ||
             (args.Has("allowForeground") && !args.Flag("allowForeground"))))
-            throw new PilotException("foreground_not_allowed", "物理输入需要本次明确授权");
+            throw new PilotException("foreground_not_allowed", "Physical input requires explicit authorization.");
         var target = automation.Resolve(window, args, token, intent);
         Automation.Check(target);
         if (target is { Info.Enabled: false }) throw new PilotException("element_disabled");

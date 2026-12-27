@@ -231,7 +231,7 @@ internal sealed class Pilot
                 var remaining = YieldRemainingMs;
                 return new
                 {
-                    online = true, version = "1.3.0", takeoverWarningMs = 2000, backgroundGuard = true, state = State, mode = settings.Sandbox ? "sandbox" : "local",
+                    online = true, version = "1.3.1", takeoverWarningMs = 2000, backgroundGuard = true, state = State, mode = settings.Sandbox ? "sandbox" : "local",
                     paused = Paused, busy = Busy, pid = Environment.ProcessId, sessionId = Process.GetCurrentProcess().SessionId,
                     hasConsole = Native.GetConsoleWindow() != IntPtr.Zero, displays = Windows.Displays(), ocrLanguages = Capture.Languages(),
                     overlayEnabled = settings.Policy.Overlay, foregroundActive = ForegroundActive,

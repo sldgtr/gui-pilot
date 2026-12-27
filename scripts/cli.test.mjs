@@ -25,7 +25,7 @@ test('setup, host preview and doctor leave an empty profile untouched', t => {
   for (const args of [[], ['install-host'], ['setup','--dry-run','--download-host']]) {
     const r = run(cli, ...args);
     assert.equal(r.status, 0, r.stderr);
-    assert.match(r.stdout, /github.com\/sldgtr\/gui-pilot\/releases\/download\/v1.3.0\/GuiPilot.Host.exe/);
+    assert.ok(r.stdout.includes('https://github.com/sldgtr/gui-pilot/releases/download/v1.3.1/GuiPilot.Host.exe'));
     assert.match(r.stdout, /custom app/);
   }
   assert.notEqual(run(cli,'setup','--dry-run','--apply').status, 0);
@@ -50,7 +50,7 @@ test('existing host is preserved, persistent bridge and npm stdio give clean MCP
   for (const result of [run(cli,'mcp'), run(server)]) {
     assert.equal(result.status, 0, result.stderr);
     const [init,list] = result.stdout.trim().split('\n').map(JSON.parse);
-    assert.equal(init.result.serverInfo.version,'1.3.0');
+    assert.equal(init.result.serverInfo.version,'1.3.1');
     assert.ok(list.result.tools.some(tool => tool.name === 'gui_snapshot'));
   }
 });
@@ -59,9 +59,9 @@ test('404 fallback pins checksum to the resolved release and refuses overwrite',
   const { exe } = fixture(t);
   const hash = createHash('sha256').update('MZfixture').digest('hex');
   const request = async url => {
-    if (url.pathname.includes('/v1.3.0/')) return new Response(null,{status:404});
-    if (url.pathname.endsWith('/latest')) return Response.json({tag_name:'v1.3.1'});
-    assert.match(url.pathname,/\/v1\.3\.1\//);
+    if (url.pathname.includes('/v1.3.1/')) return new Response(null,{status:404});
+    if (url.pathname.endsWith('/latest')) return Response.json({tag_name:'v1.3.2'});
+    assert.match(url.pathname,/\/v1\.3\.2\//);
     return new Response(url.pathname.endsWith('.txt') ? hash+'  GuiPilot.Host.exe\r\n' : 'MZfixture');
   };
   await download(exe,request);

@@ -7,6 +7,7 @@ import { pipeline } from 'node:stream/promises';
 import { execFileSync } from 'node:child_process';
 
 const release = 'https://github.com/sldgtr/gui-pilot/releases/download/';
+const pinned = release + 'v1.3.1/';
 const latest = 'https://api.github.com/repos/sldgtr/gui-pilot/releases/latest';
 const asset = 'GuiPilot.Host.exe';
 const origins = new Set(['https://github.com', 'https://api.github.com',
@@ -30,7 +31,7 @@ async function get(url, request) {
 }
 
 export async function download(destination, request = fetch) {
-  let base = release + 'v1.3.0/';
+  let base = pinned;
   let response = await get(base + asset, request);
   if (!response) {
     const tag = (await (await get(latest, request))?.json())?.tag_name;
@@ -67,7 +68,7 @@ export async function download(destination, request = fetch) {
 
 export async function install(destination, apply) {
   if (existsSync(destination)) return console.log('Existing host preserved:', destination);
-  console.log('Download', release + 'v1.3.0/' + asset, '→', destination,
+  console.log('Download', pinned + asset, '→', destination,
     '\nFallback on 404:', latest, '\nRegister GUI Pilot Host for the current interactive user (Limited).');
   if (!apply) return;
   if (process.platform !== 'win32') throw Error('Host installation requires Windows');

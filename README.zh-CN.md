@@ -52,7 +52,7 @@ node bin/gui-pilot.mjs doctor
 
 ## 安装和回退
 
-- `install-host --apply` 或 `setup --download-host --apply` 会在 `%LOCALAPPDATA%\GuiPilot\app\host\GuiPilot.Host.exe` 缺失时从对应的 GitHub Release 下载。仅遇到 404 时回退到最新稳定版，版本可能较旧。安装器限制 HTTPS 来源，有 SHA256SUMS.txt 就校验，已有 EXE 保持原样。新宿主以当前用户普通权限注册交互式登录任务 `GUI Pilot Host`。
+- `install-host --apply` 或 `setup --download-host --apply` 会在 `%LOCALAPPDATA%\GuiPilot\app\host\GuiPilot.Host.exe` 缺失时从 GitHub Release v1.3.1 下载。仅遇到 404 时回退到最新稳定版，版本可能较旧。安装器限制 HTTPS 来源，有 SHA256SUMS.txt 就校验，已有 EXE 保持原样。新宿主以当前用户普通权限注册交互式登录任务 `GUI Pilot Host`。
 - 接入时将 Node 桥接程序复制到应用目录，清理临时缓存不影响运行。用 `GUI_PILOT_HOME` 自定义专用程序目录，用户数据仍在 `%LOCALAPPDATA%\GuiPilot`。覆盖前的文件保存在 `config-backups`，回退时按需恢复。复杂 TOML 或带注释的 JSON 可能需要手动合并。
 - 离线安装可从 [Releases](https://github.com/sldgtr/gui-pilot/releases) 获取 EXE 和适配器 ZIP。保留解压目录，在其中运行 `node scripts/setup-harness.mjs --harness codex --apply`。从源码安装需要兼容的 .NET SDK，用 `powershell.exe -File .\scripts\install.ps1` 编译并注册宿主，再配置客户端。源码安装脚本可能替换旧版。
 

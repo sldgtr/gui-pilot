@@ -4,6 +4,8 @@
 
 This native Cordis bundle registers 23 Windows GUI, Chromium and Windows Sandbox tools. It requires no npm dependencies, MCP bridge or build step. **The Windows host is a separate download.**
 
+On Node.js 20, `cdp_targets` can list pages. For `cdp_snapshot` and `cdp_act`, run the plugin on Node.js 22+ with global `WebSocket` enabled.
+
 1. From [GUI Pilot releases](https://github.com/sldgtr/gui-pilot/releases), save `GuiPilot.Host.exe` under `%LOCALAPPDATA%\GuiPilot\app\host\` and start it in your signed-in Windows x64 session. Alternatively run `powershell.exe -File .\scripts\install.ps1` in the GUI Pilot source tree to register a logon task. The host bundles .NET 8.
 2. Extract this plugin to a permanent directory. Substitute your profile and folder below and enable the bundle in Plugin Manager.
 

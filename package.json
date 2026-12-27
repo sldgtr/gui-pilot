@@ -35,6 +35,7 @@
     "scripts/setup-harness.mjs",
     "scripts/download-host.mjs",
     "scripts/Register-Host.ps1",
+    "scripts/Enable-Workstation.ps1",
     "skills/gui-pilot/SKILL.md",
     "assets/demo.gif",
     ".codex-plugin/plugin.json",

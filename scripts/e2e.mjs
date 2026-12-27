@@ -389,7 +389,7 @@ try {
     const workstation = await client.call('workstation_status');
     assert.equal(workstation.status, workstation.installed ? 'running' : 'not_installed');
     assert.equal(workstation.remoteOnline, true);
-    if (!workstation.installed) assert.match(workstation.hint, /Enable-Workstation/);
+    if (!workstation.installed) assert.match(workstation.hint, /Windows Sandbox/);
     await run(process.execPath, ['--test', join(scripts, 'workstation.test.mjs')], { windowsHide: true });
     const snapshot = await client.call('gui_snapshot', { target: { workstation: 'sandbox', hwnd: cover.hwnd } });
     assert.equal(snapshot.window.hwnd, cover.hwnd);

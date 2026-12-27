@@ -10,6 +10,8 @@
 
 ## Run from source with Node.js 20+ (no npm install required)
 
+On Node.js 20, `cdp_targets` can list pages. For `cdp_snapshot` and `cdp_act`, run the bridge on Node.js 22+ with global `WebSocket` enabled.
+
 ~~~sh
 git clone --depth 1 https://github.com/sldgtr/gui-pilot.git
 cd gui-pilot

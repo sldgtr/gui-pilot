@@ -16,7 +16,7 @@ For Chromium targets with local debugging enabled, use `cdp_targets`, `cdp_snaps
 
 ## Optional workstation
 
-Use `workstation_status` to check Windows Sandbox availability. Review `scripts/Enable-Workstation.ps1` before running it as administrator. Enabling the Windows feature may require a reboot.
+Use `workstation_status` to check Windows Sandbox availability. An administrator can enable Windows Sandbox in Windows Features. The source tree, npm bridge and offline MCP bundles also include an optional `scripts/Enable-Workstation.ps1` at the package root. Review it before running it as administrator. Enabling the Windows feature may require a reboot.
 
 `workstation_start` generates a Windows Sandbox configuration. It maps the program folder read-only to `C:\GuiPilot`, the workstation share read-write to `C:\Share` and an existing `%LOCALAPPDATA%\GuiPilot\apps` read-only to `C:\Apps`. Keep private data outside mapped folders. Networking is enabled. Clipboard, microphone and video input redirection are disabled.
 

@@ -10,6 +10,8 @@
 
 ## 从源码试用（Node.js 20 以上，无需安装依赖）
 
+Node.js 20 可用 `cdp_targets` 列出页面。`cdp_snapshot` 和 `cdp_act` 需要全局 `WebSocket`，请用启用了该功能的 Node.js 22 或更高版本运行桥接进程。
+
 ~~~sh
 git clone --depth 1 https://github.com/sldgtr/gui-pilot.git
 cd gui-pilot

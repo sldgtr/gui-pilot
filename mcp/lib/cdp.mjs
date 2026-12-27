@@ -151,6 +151,10 @@ export async function cdp(name, args, endpoint, settings, refs = defaultRefs) {
   const write = name === 'cdp_act' && action !== 'screenshot';
   let target, socket, outcome = 'ok', method;
   try {
+    if (name !== 'cdp_targets' && typeof globalThis.WebSocket !== 'function') {
+      throw new PilotError('cdp_websocket_unavailable',
+        'CDP requires global WebSocket. Run the bridge or plugin with Node.js 22+ and WebSocket enabled.');
+    }
     if (write) await hostRequest(endpoint, '/guard', {});
     const pages = (await targets(origin)).filter(target => target.type === 'page' && target.webSocketDebuggerUrl);
     if (name === 'cdp_targets') return { targets: pages.map(({ id, type, title, url }) => ({ id, type, title, url })) };

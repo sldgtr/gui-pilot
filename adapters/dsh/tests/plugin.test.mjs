@@ -69,10 +69,35 @@ test('authenticated loopback dispatch and image attachment projection', async t 
   server.listen(0,'127.0.0.1');
   await once(server,'listening');
   t.after(()=>server.close());
-  const tool = registry({hostUrl:'http://127.0.0.1:'+server.address().port},{
+  const registered = registry({hostUrl:'http://127.0.0.1:'+server.address().port},{
     async saveImage({data,mediaType}) { return {size:data.length,mediaType}; }
-  }).get('gui_screenshot');
+  });
+  const tool = registered.get('gui_screenshot');
   const result = await tool.execute({});
   assert.deepEqual(requests,[['GET','/health','Bearer ' + nonce],['POST','/api/gui_screenshot','Bearer ' + nonce]]);
+  requests.length = 0;
+  await registered.get('gui_release').execute({});
+  assert.deepEqual(requests,[['GET','/health','Bearer ' + nonce],['POST','/api/gui_release','Bearer ' + nonce]]);
   assert.deepEqual(tool.output.render({},result)[1],{type:'image',attachment:{size:3,mediaType:'image/png'}});
+});
+
+test('CDP without global WebSocket keeps HTTP discovery and explains the upgrade', async t => {
+  const { cdp } = await import('../lib/cdp.mjs');
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'WebSocket');
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'WebSocket', original);
+    else delete globalThis.WebSocket;
+  });
+  Object.defineProperty(globalThis, 'WebSocket', { configurable:true, value:undefined });
+  const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json([
+    { type:'page', id:'fixture', webSocketDebuggerUrl:'ws://127.0.0.1:9222/devtools/page/fixture' }
+  ]));
+  const { targets } = await cdp('cdp_targets', {}, {}, {});
+  assert.equal(targets[0].id, 'fixture');
+  for (const name of ['cdp_snapshot','cdp_act']) {
+    await assert.rejects(cdp(name, {action:'screenshot'}, {}, {}), {
+      code:'cdp_websocket_unavailable', message:/WebSocket.*Node[.]js 22/
+    });
+  }
+  assert.equal(fetch.mock.callCount(), 1);
 });
